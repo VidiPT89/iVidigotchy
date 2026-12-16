@@ -101,7 +101,7 @@ struct HomeView: View {
 
     private var stage: some View {
         RoomStage(room: $room, swipeEdge: $roomEdge, feeding: $feeding, showStatus: $showStatus)
-            .overlay(alignment: .topLeading) { roomLabel.padding(14) }
+            .overlay(alignment: .topLeading) { roomMenu.padding(14) }
             .overlay(alignment: .topTrailing) {
                 // The menu needs the whole width while it is open.
                 if !feeding { sideButtons.padding(12).transition(.opacity) }
@@ -147,6 +147,17 @@ struct HomeView: View {
         .background(highlight ? AnyShapeStyle(palette.warmGradient) : AnyShapeStyle(palette.primary.opacity(0.14)), in: Capsule())
     }
 
+    /// Swiping is quicker, but the label also works as a map of the house,
+    /// which is the way around for VoiceOver.
+    private var roomMenu: some View {
+        Menu {
+            ForEach(Room.allCases) { target in
+                Button(model.t("room.\(target.rawValue)"), systemImage: target.symbol) { go(to: target) }
+            }
+        } label: { roomLabel }
+            .accessibilityLabel(Text(model.t("a11y.room", model.t("room.\(room.rawValue)"))))
+    }
+
     private var roomLabel: some View {
         HStack(spacing: 8) {
             Text(model.t("room.\(room.rawValue)"))
@@ -165,7 +176,6 @@ struct HomeView: View {
         .padding(.vertical, 7)
         .background(.black.opacity(0.28), in: Capsule())
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: room)
-        .allowsHitTesting(false)
     }
 
     /// The room is always painted light, so the buttons over it are too,

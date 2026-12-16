@@ -47,6 +47,8 @@ struct PetEngine {
     static let step: TimeInterval = 60
     /// Nobody can come back to more than this much missed time.
     static let maxCatchUp: TimeInterval = 30 * 24 * 3600
+    /// A clock this far back is a correction, not a small drift.
+    static let clockTolerance: TimeInterval = 3 * 3600
     /// How long a tantrum waits for the player before it counts as ignored.
     static let tantrumPatience: TimeInterval = 90 * 60
     /// How long the lights may stay on over a sleeping pet at night.
@@ -68,7 +70,15 @@ struct PetEngine {
     @discardableResult
     mutating func update() -> [PetEvent] {
         let now = clock.now
-        guard now >= state.lastUpdate else { return [] }
+        guard now >= state.lastUpdate else {
+            // The device's clock was far ahead and has been put right. Waiting
+            // for that date would freeze the pet, so life goes on from here.
+            if state.lastUpdate.timeIntervalSince(now) > Self.clockTolerance {
+                state.lastUpdate = now
+                if speed == 1 { state.simClock = now }
+            }
+            return []
+        }
         let realElapsed = now.timeIntervalSince(state.lastUpdate)
         state.lastUpdate = now
         guard state.stage != .egg, state.isAlive else {

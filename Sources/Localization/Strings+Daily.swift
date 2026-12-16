@@ -65,6 +65,7 @@ extension Strings {
         "quick.clean": ("Limpar", "Clean"),
         "quick.medicine": ("Dar remédio", "Give medicine"),
         "quick.lights": ("Apagar a luz", "Lights off"),
+        "quick.teach": ("Educar", "Teach"),
         "quick.bath": ("Dar banho", "Give a bath"),
         "siri.status": ("%@ está %@. O que está mais em baixo: %@, %d por cento.", "%@ is %@. Lowest need: %@, %d percent."),
         "siri.feed": ("%@ já comeu.", "%@ has eaten."),

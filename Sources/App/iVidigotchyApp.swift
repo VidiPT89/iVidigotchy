@@ -1,8 +1,10 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct iVidigotchyApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var model = AppModel()
     private let container = MemoryStore.makeContainer()
 
@@ -12,6 +14,27 @@ struct iVidigotchyApp: App {
                 .themed()
                 .environment(model)
                 .modelContainer(container)
+        }
+    }
+}
+
+/// Hears the buttons on the reminders, even when iOS wakes the app in the
+/// background just for that.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let name = response.actionIdentifier
+        nonisolated(unsafe) let done = completionHandler
+        DispatchQueue.main.async {
+            RemoteCare.answer(name)
+            done()
         }
     }
 }

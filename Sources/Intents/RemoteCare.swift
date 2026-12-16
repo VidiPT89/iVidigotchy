@@ -2,7 +2,7 @@ import AppIntents
 import WidgetKit
 
 /// Care that arrives from outside the app's own screens: the widget's
-/// buttons and Siri. It works on the saved game, and the app picks the
+/// buttons, the reminders and Siri. It works on the saved game, and the app picks the
 /// change up as soon as it looks.
 @MainActor
 enum RemoteCare {
@@ -16,6 +16,12 @@ enum RemoteCare {
         let result = save.performRemotely(care, speed: preferences.speed, clock: clock)
         store.saveRemoteCare(save)
         return result
+    }
+
+    /// Care named by a widget button or a reminder. Unknown names do nothing.
+    static func answer(_ name: String, store: SharedStore = SharedStore(), clock: Clock = SystemClock()) {
+        guard let care = QuickCare(rawValue: name), perform(care, store: store, clock: clock) != nil else { return }
+        announce(store: store)
     }
 
     /// Brings everyone else up to date after a change.
@@ -45,7 +51,7 @@ struct QuickCareIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        if let care = QuickCare(rawValue: care), RemoteCare.perform(care) != nil { RemoteCare.announce() }
+        RemoteCare.answer(care)
         return .result()
     }
 }

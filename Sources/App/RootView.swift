@@ -22,7 +22,7 @@ struct RootView: View {
             palette.backdrop
 
             if showSplash {
-                SplashView {
+                SplashView(brief: model.save.hasOnboarded) {
                     withAnimation(.easeInOut(duration: 0.7)) { showSplash = false }
                 }
                 .transition(.opacity.combined(with: .scale(scale: 1.04)))
@@ -47,7 +47,8 @@ struct RootView: View {
                     .zIndex(2)
             }
         }
-        .sheet(item: showSplash ? .constant(nil) : $model.awaySummary) { summary in
+        // Growing up comes first; the summary waits for its turn.
+        .sheet(item: showSplash || model.evolvedTo != nil ? .constant(nil) : $model.awaySummary) { summary in
             AwaySummaryView(summary: summary)
                 .themed()
                 .environment(model)

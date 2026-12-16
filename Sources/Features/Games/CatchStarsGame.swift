@@ -100,12 +100,24 @@ final class CatchStarsScene: SKScene {
         if let targetX {
             x += (targetX - x) * min(1, CGFloat(dt) * 14)
         } else if let data = motion.accelerometerData {
-            x += CGFloat(data.acceleration.x) * 900 * CGFloat(dt)
+            let facing = view?.window?.windowScene?.effectiveGeometry.interfaceOrientation ?? .portrait
+            x += CGFloat(Self.tilt(x: data.acceleration.x, y: data.acceleration.y, facing: facing)) * 900 * CGFloat(dt)
         }
         x = max(50, min(size.width - 50, x))
         let lean = (x - pet.position.x) * 0.02
         pet.position.x = x
         pet.zRotation = -max(-0.3, min(0.3, lean))
+    }
+
+    /// How much the device leans to the right of the screen. The sensor's axes
+    /// are fixed to the device, so they swap when it is held sideways.
+    nonisolated static func tilt(x: Double, y: Double, facing: UIInterfaceOrientation) -> Double {
+        switch facing {
+        case .landscapeRight: return -y
+        case .landscapeLeft: return y
+        case .portraitUpsideDown: return -x
+        default: return x
+        }
     }
 
     private func spawn() {

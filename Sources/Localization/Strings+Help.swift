@@ -43,6 +43,8 @@ extension Strings {
                                 "Its health has run out. Give it medicine and food, or it will have to go back to its planet."),
         "notif.bored": ("%@ está aborrecido", "%@ is bored"),
         "notif.bored.body": ("Brinca um bocadinho com ele.", "Play with it for a little while."),
+        "notif.grown": ("%@ cresceu!", "%@ has grown!"),
+        "notif.grown.body": ("Vem ver como está agora.", "Come and see how it looks now."),
         "notif.dirty": ("Há cocó para limpar", "There's poop to clean"),
         "notif.dirty.body": ("%@ precisa que limpes a sala.", "%@ needs you to tidy up."),
         "notif.sleepy": ("%@ adormeceu", "%@ fell asleep"),
@@ -64,6 +66,8 @@ extension Strings {
         "a11y.openWebsite": ("Abrir ividi.dev", "Open ividi.dev"),
         "a11y.openGitHub": ("Abrir o GitHub de VidiPT89", "Open VidiPT89 on GitHub"),
         "a11y.petHint": ("Toca para fazer festas. Mantém para ver o estado.", "Tap to cuddle. Press and hold for status."),
+        "a11y.room": ("Divisão: %@", "Room: %@"),
+        "a11y.buy": ("Comprar %@ por %d moedas", "Buy %@ for %d coins"),
         "a11y.poop": ("Cocó no chão", "Poop on the floor"),
         "a11y.skipSplash": ("Saltar apresentação", "Skip intro"),
     ]

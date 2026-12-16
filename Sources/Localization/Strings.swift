@@ -83,6 +83,7 @@ enum Strings {
         "status.mistakes": ("Erros de cuidado", "Care mistakes"),
         "status.weightValue": ("%d g", "%d g"),
         "status.unknownForm": ("Ainda por descobrir", "Not revealed yet"),
+        "status.path": ("Como está a ser criado: %@", "How it's being raised: %@"),
         "status.favorite": ("Comida preferida", "Favourite food"),
     ]
 

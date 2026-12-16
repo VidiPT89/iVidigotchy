@@ -3,6 +3,8 @@ import SwiftUI
 /// The opening title card: an egg wobbles, cracks and bursts into the
 /// wordmark, then the credits fade in. It leaves on its own, or on a tap.
 struct SplashView: View {
+    /// Twice as fast, for a player who has seen it before.
+    let brief: Bool
     let onFinish: () -> Void
 
     @Environment(AppModel.self) private var model
@@ -159,7 +161,7 @@ struct SplashView: View {
             return
         }
         withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { eggVisible = true }
-        withAnimation(.easeInOut(duration: 0.14).repeatCount(9, autoreverses: true).delay(0.3)) { wobble = true }
+        withAnimation(.easeInOut(duration: 0.14).repeatCount(brief ? 5 : 9, autoreverses: true).delay(brief ? 0.1 : 0.3)) { wobble = true }
         for step in 1...3 {
             after(0.35 + Double(step) * 0.28) {
                 cracks = step
@@ -180,7 +182,7 @@ struct SplashView: View {
 
     private func after(_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) {
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(delay))
+            try? await Task.sleep(for: .seconds(brief ? delay / 2 : delay))
             work()
         }
     }

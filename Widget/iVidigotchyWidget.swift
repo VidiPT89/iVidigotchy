@@ -80,6 +80,8 @@ struct PetWidgetView: View {
     let entry: PetEntry
     @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var scheme
+    /// Tinted and clear Home Screens flatten every colour into one.
+    @Environment(\.widgetRenderingMode) private var rendering
 
     private var palette: Palette { .resolve(scheme) }
 
@@ -112,7 +114,24 @@ struct PetWidgetView: View {
 
     private func t(_ key: String) -> String { Strings.t(key, entry.language) }
 
+    /// Flattened to one colour the pet would be a blob with no face, so there
+    /// it goes in as a picture, which is allowed to keep its colours.
+    @ViewBuilder
     private func petCanvas(_ pet: PetState) -> some View {
+        if #available(iOS 18.0, *), rendering == .accented, let picture = picture(of: pet) {
+            Image(uiImage: picture).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+        } else {
+            drawing(of: pet)
+        }
+    }
+
+    private func picture(of pet: PetState) -> UIImage? {
+        let renderer = ImageRenderer(content: drawing(of: pet).frame(width: 160, height: 160))
+        renderer.scale = 2
+        return renderer.uiImage
+    }
+
+    private func drawing(of pet: PetState) -> some View {
         Canvas { ctx, size in
             PetRenderer.draw(&ctx, in: size, look: PetAppearance.of(stage: pet.stage, form: pet.form, heritage: pet.heritage),
                              pose: .still(for: pet.mood), hat: entry.hat)
@@ -184,7 +203,7 @@ struct PetWidgetView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .frame(height: 28)
-                .background(palette.primary, in: Capsule())
+                .background(palette.primary.opacity(rendering == .fullColor ? 1 : 0.25), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(t("quick.\(care.rawValue)")))

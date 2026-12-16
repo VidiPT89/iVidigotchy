@@ -91,10 +91,9 @@ final class AppModel {
         self.preferences = store.loadPreferences()
         self.seenRemoteCare = store.remoteCareCount
         self.save = store.loadSave() ?? GameSave(now: clock.now)
-        // Until the player picks a language, follow the device's.
-        if !store.hasPreferences { preferences.language = .matching() }
         applyFeedbackPreferences()
         notifications.localize = { [weak self] key in self?.t(key) ?? key }
+        notifications.registerActions()
         cloud.onRemoteChange = { [weak self] remote in self?.adopt(remote) }
         // Siri runs inside the app, sometimes while it is on screen.
         careObserver = NotificationCenter.default.addObserver(
@@ -412,6 +411,7 @@ final class AppModel {
                 notifications.clearDelivered()
             }
         }
+        if old.language != preferences.language { notifications.registerActions() }
         if old.language != preferences.language || old.demoMode != preferences.demoMode {
             WidgetCenter.shared.reloadAllTimelines()
         }
@@ -440,6 +440,8 @@ final class AppModel {
 
     func show(_ toast: Toast) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { self.toast = toast }
+        // It fades in a moment, so VoiceOver has to say it out loud.
+        AccessibilityNotification.Announcement(toast.text).post()
         let id = toast.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
             guard self?.toast?.id == id else { return }

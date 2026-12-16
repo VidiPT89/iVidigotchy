@@ -341,6 +341,31 @@ final class RemoteCareTests: XCTestCase {
         XCTAssertEqual(store.loadSave()?.pet.lightsOn, false)
     }
 
+    func testALateTapNeverUpsetsThePet() {
+        let happiness = model.pet.needs.happiness
+        for care in [QuickCare.medicine, .teach] {
+            XCTAssertEqual(RemoteCare.perform(care, store: store, clock: clock)?.outcome.succeeded, false)
+        }
+        XCTAssertEqual(store.loadSave()?.pet.needs.happiness, happiness)
+    }
+
+    func testEveryReminderButtonAnswersItsReminder() {
+        let needs: [(Forecast.Alert, (inout PetState) -> Void, (PetState) -> Bool)] = [
+            (.sick, { $0.isSick = true }, { !$0.isSick }),
+            (.tantrum, { $0.isTantrum = true }, { !$0.isTantrum }),
+            (.hungry, { $0.needs.hunger = 15 }, { $0.needs.hunger > 30 }),
+            (.dirty, { $0.poops = 2 }, { $0.poops == 0 }),
+            (.sleepy, { $0.isAsleep = true }, { !$0.lightsOn }),
+        ]
+        for (alert, cause, isSolved) in needs {
+            model.mutate { cause(&$0.pet) }
+            for care in alert.care { RemoteCare.perform(care, store: store, clock: clock) }
+            XCTAssertEqual(store.loadSave().map { isSolved($0.pet) }, true, "\(alert)")
+        }
+        RemoteCare.answer("com.apple.UNNotificationDefaultActionIdentifier", store: store, clock: clock)
+        XCTAssertNotNil(store.loadSave(), "Opening the app from a reminder is not a kind of care")
+    }
+
     func testSiriKnowsWhenThePetLeftDuringTheRequest() {
         model.mutate {
             $0.pet.stage = .senior

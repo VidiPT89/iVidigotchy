@@ -56,8 +56,18 @@ private struct ItemCard: View {
                 if item.category == .wallpapers {
                     WallpaperView(id: item.id)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                } else {
-                    Image(systemName: item.symbol)
+                } else if item.category == .hats {
+                    // Tried on by your own pet, so you see what you are buying.
+                    Canvas { ctx, size in
+                        let side = size.height * 1.15
+                        ctx.translateBy(x: (size.width - side) / 2, y: 2)
+                        PetRenderer.draw(&ctx, in: CGSize(width: side, height: side),
+                                         look: .of(stage: model.pet.stage, form: model.pet.form, heritage: model.pet.heritage),
+                                         pose: .still(for: .happy), hat: item.id)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                } else if let symbol = item.symbol {
+                    Image(systemName: symbol)
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(palette.warmGradient)
                 }
@@ -82,7 +92,7 @@ private struct ItemCard: View {
             Button { model.buy(item) } label: {
                 HStack(spacing: 4) {
                     Text("¢").font(.rounded(14, .heavy))
-                    Text(item.price == 0 ? model.t("shop.free") : "\(item.price)").font(.rounded(15, .bold))
+                    Text("\(item.price)").font(.rounded(15, .bold))
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -91,6 +101,7 @@ private struct ItemCard: View {
                             in: Capsule())
             }
             .buttonStyle(.pressable)
+            .accessibilityLabel(Text(model.t("a11y.buy", model.t("item.\(item.id)"), item.price)))
         } else {
             let active = item.category == .hats ? household.hat == item.id
                 : item.category == .wallpapers ? household.wallpaper == item.id : true

@@ -6,6 +6,16 @@ enum Room: String, Codable, CaseIterable, Identifiable {
     case living, kitchen, bedroom, bathroom, garden
     var id: String { rawValue }
 
+    var symbol: String {
+        switch self {
+        case .living: return "sofa.fill"
+        case .kitchen: return "fork.knife"
+        case .bedroom: return "bed.double.fill"
+        case .bathroom: return "bathtub.fill"
+        case .garden: return "tree.fill"
+        }
+    }
+
     /// Rooms with walls take the wallpaper; the kitchen and bathroom are tiled.
     var usesWallpaper: Bool { self == .living || self == .bedroom }
 }
@@ -21,19 +31,22 @@ struct ShopItem: Identifiable, Equatable {
     let id: String
     let category: ShopCategory
     let price: Int
-    /// Decor only: the room it lives in.
-    let room: Room?
-    /// SF Symbol used for the shop card and, for decor, in the room itself.
-    let symbol: String
+    /// Decor only: the room it lives in, and the SF Symbol it is drawn with.
+    /// Hats and wallpapers have drawings of their own.
+    var room: Room?
+    var symbol: String?
 
     static let catalog: [ShopItem] = [
         // Hats are drawn on the pet by the renderer.
-        ShopItem(id: "hat.bow", category: .hats, price: 40, room: nil, symbol: "gift.fill"),
-        ShopItem(id: "hat.cap", category: .hats, price: 60, room: nil, symbol: "baseball.fill"),
-        ShopItem(id: "hat.flower", category: .hats, price: 70, room: nil, symbol: "camera.macro"),
-        ShopItem(id: "hat.party", category: .hats, price: 90, room: nil, symbol: "party.popper.fill"),
-        ShopItem(id: "hat.headphones", category: .hats, price: 120, room: nil, symbol: "headphones"),
-        ShopItem(id: "hat.crown", category: .hats, price: 250, room: nil, symbol: "crown.fill"),
+        ShopItem(id: "hat.bow", category: .hats, price: 40),
+        ShopItem(id: "hat.cap", category: .hats, price: 60),
+        ShopItem(id: "hat.flower", category: .hats, price: 70),
+        ShopItem(id: "hat.party", category: .hats, price: 90),
+        ShopItem(id: "hat.straw", category: .hats, price: 80),
+        ShopItem(id: "hat.beanie", category: .hats, price: 110),
+        ShopItem(id: "hat.headphones", category: .hats, price: 120),
+        ShopItem(id: "hat.wizard", category: .hats, price: 180),
+        ShopItem(id: "hat.crown", category: .hats, price: 250),
 
         ShopItem(id: "decor.plant", category: .decor, price: 30, room: .living, symbol: "leaf.fill"),
         ShopItem(id: "decor.lamp", category: .decor, price: 50, room: .living, symbol: "lamp.floor.fill"),
@@ -50,11 +63,13 @@ struct ShopItem: Identifiable, Equatable {
         ShopItem(id: "decor.fish", category: .decor, price: 100, room: .garden, symbol: "fish.fill"),
         ShopItem(id: "decor.tent", category: .decor, price: 160, room: .garden, symbol: "tent.fill"),
 
-        ShopItem(id: "wall.warm", category: .wallpapers, price: 0, room: nil, symbol: "square.fill"),
-        ShopItem(id: "wall.stripes", category: .wallpapers, price: 60, room: nil, symbol: "line.3.horizontal"),
-        ShopItem(id: "wall.dots", category: .wallpapers, price: 60, room: nil, symbol: "circle.grid.3x3.fill"),
-        ShopItem(id: "wall.stars", category: .wallpapers, price: 120, room: nil, symbol: "sparkles"),
-        ShopItem(id: "wall.forest", category: .wallpapers, price: 120, room: nil, symbol: "mountain.2.fill"),
+        ShopItem(id: "wall.warm", category: .wallpapers, price: 0),
+        ShopItem(id: "wall.stripes", category: .wallpapers, price: 60),
+        ShopItem(id: "wall.dots", category: .wallpapers, price: 60),
+        ShopItem(id: "wall.hearts", category: .wallpapers, price: 90),
+        ShopItem(id: "wall.clouds", category: .wallpapers, price: 90),
+        ShopItem(id: "wall.stars", category: .wallpapers, price: 120),
+        ShopItem(id: "wall.forest", category: .wallpapers, price: 120),
     ]
 
     static func item(_ id: String) -> ShopItem? { catalog.first { $0.id == id } }

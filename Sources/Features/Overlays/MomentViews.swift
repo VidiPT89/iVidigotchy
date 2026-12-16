@@ -10,6 +10,7 @@ struct EvolutionView: View {
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.verticalSizeClass) private var height
     @State private var phase = 0
     @State private var pulse = false
     @State private var spin = false
@@ -20,25 +21,27 @@ struct EvolutionView: View {
             Color.black.opacity(0.82).ignoresSafeArea()
             rays.opacity(phase >= 1 ? 1 : 0.4)
 
-            VStack(spacing: 20) {
-                Text(model.t("evolution.title"))
-                    .font(.rounded(30, .heavy))
-                    .foregroundStyle(.white)
-                ZStack {
-                    if phase < 2 {
-                        PetView(stage: previousStage, form: nil, mood: .content, heritage: pet.heritage)
-                            .brightness(1)
-                            .scaleEffect(pulse ? 1.08 : 0.9)
-                            .transition(.opacity)
-                    } else {
-                        ConfettiRing(active: !reduceMotion)
-                        PetView(stage: pet.stage, form: pet.form, mood: .happy, heritage: pet.heritage, hat: model.household.hat,
-                                reaction: Reaction(face: .laughing, until: Date().addingTimeInterval(1.5)))
-                            .transition(.scale(scale: 0.4).combined(with: .opacity))
+            TwoPanes {
+                VStack(spacing: height == .compact ? 4 : 20) {
+                    Text(model.t("evolution.title"))
+                        .font(.rounded(30, .heavy))
+                        .foregroundStyle(.white)
+                    ZStack {
+                        if phase < 2 {
+                            PetView(stage: previousStage, form: nil, mood: .content, heritage: pet.heritage)
+                                .brightness(1)
+                                .scaleEffect(pulse ? 1.08 : 0.9)
+                                .transition(.opacity)
+                        } else {
+                            ConfettiRing(active: !reduceMotion)
+                            PetView(stage: pet.stage, form: pet.form, mood: .happy, heritage: pet.heritage, hat: model.household.hat,
+                                    reaction: Reaction(face: .laughing, until: Date().addingTimeInterval(1.5)))
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        }
                     }
+                    .frame(width: 240, height: 240)
                 }
-                .frame(width: 240, height: 240)
-
+            } second: {
                 if phase >= 2 {
                     VStack(spacing: 10) {
                         Text(model.t("evolution.became", pet.name, revealName))
@@ -68,7 +71,7 @@ struct EvolutionView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .padding(28)
+            .padding(height == .compact ? 8 : 28)
 
             Color.white.opacity(phase == 1 ? 1 : 0).ignoresSafeArea().allowsHitTesting(false)
         }
@@ -126,10 +129,12 @@ struct EvolutionView: View {
 struct FarewellView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var height
     @State private var rise = false
 
     var body: some View {
         let pet = model.pet
+        let compact = height == .compact
         ZStack {
             LinearGradient(colors: [Color(hex: 0x05060F), Color(hex: 0x1B1640), Color(hex: 0x3A2A5E)],
                            startPoint: .top, endPoint: .bottom)
@@ -142,7 +147,7 @@ struct FarewellView: View {
                     let r = CGFloat(rng.next() % 3) * 0.6 + 0.8
                     ctx.fill(Path(ellipseIn: CGRect(x: c.x, y: c.y, width: r, height: r)), with: .color(.white.opacity(0.8)))
                 }
-                let planet = CGRect(x: size.width * 0.62, y: size.height * 0.08, width: 70, height: 70)
+                let planet = CGRect(x: size.width * (compact ? 0.06 : 0.62), y: size.height * 0.08, width: 70, height: 70)
                 ctx.fill(Path(ellipseIn: planet), with: .linearGradient(
                     Gradient(colors: [Color(hex: 0xFCBB00), Color(hex: 0xDD7400)]),
                     startPoint: planet.origin, endPoint: CGPoint(x: planet.maxX, y: planet.maxY)))
@@ -151,38 +156,42 @@ struct FarewellView: View {
             .ignoresSafeArea()
             .accessibilityHidden(true)
 
-            VStack(spacing: 18) {
-                Spacer()
+            TwoPanes(spacing: 18) {
                 PetView(stage: pet.stage, form: pet.form, mood: .sleeping, heritage: pet.heritage, hat: model.household.hat)
                     .frame(width: 180, height: 180)
+                    .frame(maxHeight: .infinity, alignment: compact ? .center : .bottom)
                     .offset(y: rise ? -60 : 40)
                     .opacity(rise ? 0.85 : 1)
                     .shadow(color: Color(hex: 0xFCBB00).opacity(0.6), radius: 30)
-                Text(model.t("farewell.title", pet.name))
-                    .font(.rounded(30, .heavy))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                Text(model.t(pet.farewell == .neglect ? "farewell.neglect" : "farewell.oldAge", pet.name))
-                    .font(.rounded(16, .medium))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 420)
-                Text(model.t("farewell.lived", model.duration(pet.age)))
-                    .font(.rounded(14, .bold))
-                    .foregroundStyle(Color(hex: 0xFCBB00))
-                if GameSave.legacy(of: pet) > 0 {
-                    Text(model.t("farewell.legacy", GameSave.legacy(of: pet)))
-                        .font(.rounded(14, .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+            } second: {
+                VStack(spacing: compact ? 10 : 18) {
+                    if compact { Spacer(minLength: 0) }
+                    Text(model.t("farewell.title", pet.name))
+                        .font(.rounded(30, .heavy))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                    Text(model.t(pet.farewell == .neglect ? "farewell.neglect" : "farewell.oldAge", pet.name))
+                        .font(.rounded(16, .medium))
+                        .foregroundStyle(.white.opacity(0.8))
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 420)
-                }
-                Spacer()
-                PrimaryButton(title: model.t("farewell.newEgg"), symbol: "oval.portrait.fill") {
-                    withAnimation(.easeInOut(duration: 0.6)) { model.startNewEgg() }
+                    Text(model.t("farewell.lived", model.duration(pet.age)))
+                        .font(.rounded(14, .bold))
+                        .foregroundStyle(Color(hex: 0xFCBB00))
+                    if GameSave.legacy(of: pet) > 0 {
+                        Text(model.t("farewell.legacy", GameSave.legacy(of: pet)))
+                            .font(.rounded(14, .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: 420)
+                    }
+                    Spacer(minLength: 0)
+                    PrimaryButton(title: model.t("farewell.newEgg"), symbol: "oval.portrait.fill") {
+                        withAnimation(.easeInOut(duration: 0.6)) { model.startNewEgg() }
+                    }
                 }
             }
-            .padding(28)
+            .padding(compact ? 12 : 28)
         }
         .environment(\.colorScheme, .dark)
         .onAppear {

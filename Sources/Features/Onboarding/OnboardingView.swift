@@ -18,6 +18,10 @@ struct OnboardingView: View {
     @State private var name = ""
     @State private var joy: Reaction?
     @FocusState private var nameFocused: Bool
+    @Environment(\.verticalSizeClass) private var height
+
+    /// An iPhone held sideways.
+    private var compact: Bool { height == .compact }
 
     init(askLanguage: Bool) {
         self.askLanguage = askLanguage
@@ -35,57 +39,61 @@ struct OnboardingView: View {
             case .name: nameStep.transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
-        .padding(24)
-        .frame(maxWidth: 520)
+        .padding(compact ? 8 : 24)
+        .frame(maxWidth: compact ? 760 : 520)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: Language
 
     private var languageStep: some View {
-        VStack(spacing: 28) {
-            Spacer()
+        TwoPanes(spacing: 28) {
             Canvas { ctx, size in
                 PetRenderer.drawEgg(&ctx, in: size, wobble: .zero, cracks: 0, glow: 0.6)
             }
             .frame(width: 120, height: 150)
             .accessibilityHidden(true)
-
-            VStack(spacing: 8) {
-                Text(model.t("onboarding.welcome"))
-                    .font(.rounded(30, .heavy))
-                    .foregroundStyle(palette.text)
-                    .multilineTextAlignment(.center)
-                Text(model.t("onboarding.chooseLanguage"))
-                    .font(.rounded(17, .medium))
-                    .foregroundStyle(palette.textDim)
-            }
-
-            HStack(spacing: 14) {
-                ForEach(AppLanguage.allCases) { lang in
-                    let selected = model.language == lang
-                    Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { model.preferences.language = lang }
-                    } label: {
-                        VStack(spacing: 8) {
-                            Text(lang.flag).font(.system(size: 40))
-                            Text(lang.nativeName).font(.rounded(16, .bold))
-                            Text(lang.label).font(.rounded(12, .heavy)).opacity(0.7)
-                        }
-                        .foregroundStyle(selected ? .white : palette.text)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 20)
-                        .background(selected ? AnyShapeStyle(palette.warmGradient) : AnyShapeStyle(palette.surface),
-                                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(palette.stroke))
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
+            .frame(maxHeight: .infinity, alignment: compact ? .center : .bottom)
+        } second: {
+            VStack(spacing: compact ? 14 : 28) {
+                if compact { Spacer(minLength: 0) }
+                VStack(spacing: 8) {
+                    Text(model.t("onboarding.welcome"))
+                        .font(.rounded(30, .heavy))
+                        .foregroundStyle(palette.text)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(model.t("onboarding.chooseLanguage"))
+                        .font(.rounded(17, .medium))
+                        .foregroundStyle(palette.textDim)
                 }
-            }
-            Spacer()
-            PrimaryButton(title: model.t("common.continue"), symbol: "arrow.right") {
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { step = .egg }
+
+                HStack(spacing: 14) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        let selected = model.language == lang
+                        Button {
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { model.preferences.language = lang }
+                        } label: {
+                            VStack(spacing: 8) {
+                                Text(lang.flag).font(.system(size: 40))
+                                Text(lang.nativeName).font(.rounded(16, .bold))
+                                Text(lang.label).font(.rounded(12, .heavy)).opacity(0.7)
+                            }
+                            .foregroundStyle(selected ? .white : palette.text)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, compact ? 10 : 20)
+                            .background(selected ? AnyShapeStyle(palette.warmGradient) : AnyShapeStyle(palette.surface),
+                                        in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(palette.stroke))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                Spacer()
+                PrimaryButton(title: model.t("common.continue"), symbol: "arrow.right") {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { step = .egg }
+                }
             }
         }
     }
@@ -93,8 +101,8 @@ struct OnboardingView: View {
     // MARK: Egg
 
     private var eggStep: some View {
-        VStack(spacing: 24) {
-            Spacer()
+        VStack(spacing: compact ? 12 : 24) {
+            Spacer(minLength: 0)
             Text(model.t(askLanguage ? "onboarding.eggTitle" : "onboarding.newEggTitle"))
                 .font(.rounded(28, .heavy))
                 .foregroundStyle(palette.text)
@@ -106,7 +114,7 @@ struct OnboardingView: View {
                                         cracks: min(3, taps * 3 / tapsToHatch + (taps > 0 ? 1 : 0)),
                                         glow: 0.3 + CGFloat(taps) / CGFloat(tapsToHatch) * 0.6)
                 }
-                .frame(width: 200, height: 250)
+                .frame(width: compact ? 140 : 200, height: compact ? 175 : 250)
                 .rotationEffect(.degrees(wobble ? 9 : -9), anchor: .bottom)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.08).repeatCount(3, autoreverses: true), value: wobble)
                 .scaleEffect(1 + CGFloat(taps) * 0.03)
@@ -125,7 +133,7 @@ struct OnboardingView: View {
                 }
             }
             .animation(.spring(response: 0.3), value: taps)
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 
@@ -148,51 +156,55 @@ struct OnboardingView: View {
     // MARK: Name
 
     private var nameStep: some View {
-        VStack(spacing: 22) {
-            Spacer()
+        TwoPanes(spacing: 22) {
             ZStack {
                 Circle().fill(palette.primary.opacity(0.18)).frame(width: 230, height: 230).blur(radius: 30)
                 ConfettiRing(active: hatched && !reduceMotion)
                 PetView(stage: .baby, form: nil, mood: .happy, heritage: model.pet.heritage, reaction: joy)
                     .frame(width: 200, height: 200)
             }
-            Text(model.t("onboarding.hatched"))
-                .font(.rounded(34, .heavy))
-                .foregroundStyle(palette.warmGradient)
-            Text(model.t("onboarding.nameTitle"))
-                .font(.rounded(18, .semibold))
-                .foregroundStyle(palette.textDim)
+            .frame(maxHeight: .infinity, alignment: compact ? .center : .bottom)
+        } second: {
+            VStack(spacing: compact ? 10 : 22) {
+                if compact { Spacer(minLength: 0) }
+                Text(model.t("onboarding.hatched"))
+                    .font(.rounded(34, .heavy))
+                    .foregroundStyle(palette.warmGradient)
+                Text(model.t("onboarding.nameTitle"))
+                    .font(.rounded(18, .semibold))
+                    .foregroundStyle(palette.textDim)
 
-            HStack(spacing: 10) {
-                TextField(model.t("onboarding.namePlaceholder"), text: $name)
-                    .font(.rounded(22, .bold))
-                    .multilineTextAlignment(.center)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .focused($nameFocused)
-                    .submitLabel(.done)
-                    .onSubmit(begin)
-                    .padding(.vertical, 14)
-                    .padding(.horizontal, 16)
-                    .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(palette.primary.opacity(0.5), lineWidth: 1.5))
-                    .onChange(of: name) { _, new in if new.count > 14 { name = String(new.prefix(14)) } }
-                Button {
-                    name = suggestions.filter { $0 != name }.randomElement() ?? name
-                    model.audio.play(.tap)
-                } label: {
-                    Image(systemName: "dice.fill")
-                        .font(.system(size: 22, weight: .bold))
-                        .foregroundStyle(palette.primary)
-                        .frame(width: 56, height: 56)
+                HStack(spacing: 10) {
+                    TextField(model.t("onboarding.namePlaceholder"), text: $name)
+                        .font(.rounded(22, .bold))
+                        .multilineTextAlignment(.center)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                        .onSubmit(begin)
+                        .padding(.vertical, 14)
+                        .padding(.horizontal, 16)
                         .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(palette.primary.opacity(0.5), lineWidth: 1.5))
+                        .onChange(of: name) { _, new in if new.count > 14 { name = String(new.prefix(14)) } }
+                    Button {
+                        name = suggestions.filter { $0 != name }.randomElement() ?? name
+                        model.audio.play(.tap)
+                    } label: {
+                        Image(systemName: "dice.fill")
+                            .font(.system(size: 22, weight: .bold))
+                            .foregroundStyle(palette.primary)
+                            .frame(width: 56, height: 56)
+                            .background(palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text(model.t("onboarding.randomName")))
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text(model.t("onboarding.randomName")))
+                Spacer()
+                PrimaryButton(title: model.t("onboarding.begin"), symbol: "heart.fill",
+                              enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, action: begin)
             }
-            Spacer()
-            PrimaryButton(title: model.t("onboarding.begin"), symbol: "heart.fill",
-                          enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, action: begin)
         }
     }
 

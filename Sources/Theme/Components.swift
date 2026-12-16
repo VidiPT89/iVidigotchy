@@ -137,6 +137,25 @@ struct CoinPill: View {
     }
 }
 
+// MARK: - Layout
+
+/// One column when the screen is tall, two side by side on an iPhone held
+/// sideways, where a single column would not fit.
+struct TwoPanes<First: View, Second: View>: View {
+    var spacing: CGFloat = 20
+    @ViewBuilder let first: First
+    @ViewBuilder let second: Second
+    @Environment(\.verticalSizeClass) private var height
+
+    var body: some View {
+        let layout = height == .compact ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(spacing: spacing))
+        layout {
+            first.frame(maxWidth: height == .compact ? .infinity : nil)
+            second.frame(maxWidth: height == .compact ? .infinity : nil)
+        }
+    }
+}
+
 // MARK: - Need ring
 
 struct NeedRing: View {

@@ -64,7 +64,9 @@ final class EconomyAndPersistenceTests: XCTestCase {
 
     func testPreferencesRoundTrip() {
         let store = SharedStore(defaults: defaults)
-        XCTAssertEqual(store.loadPreferences(), Preferences())
+        var fresh = Preferences()
+        fresh.language = .matching()
+        XCTAssertEqual(store.loadPreferences(), fresh, "Untouched, it follows the device's language")
         var prefs = Preferences()
         prefs.language = .en
         prefs.theme = .dark

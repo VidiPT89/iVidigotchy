@@ -14,6 +14,34 @@ final class PetEngineTests: XCTestCase {
         XCTAssertEqual(engine.state.age, 60)
     }
 
+    func testAClockPutRightDoesNotFreezeThePet() {
+        var (engine, clock) = Fixture.hatchedEngine()
+        clock.advance(by: 3600)
+        engine.update()
+        let age = engine.state.age
+        // It was a year ahead; now it tells the right time.
+        clock.advance(by: -365 * 86_400)
+        XCTAssertTrue(engine.update().isEmpty)
+        XCTAssertEqual(engine.state.age, age, "Nothing is lived twice")
+        clock.advance(by: 600)
+        engine.update()
+        XCTAssertEqual(engine.state.age, age + 600, accuracy: 1)
+    }
+
+    func testForecastAnnouncesGrowingUp() {
+        let (engine, clock) = Fixture.hatchedEngine()
+        let grown = Forecast.upcoming(for: engine.state, speed: 1, from: clock.now).first { $0.alert == .grown }
+        XCTAssertEqual(grown?.date.timeIntervalSince(clock.now) ?? 0, LifeStage.baby.duration, accuracy: 600)
+    }
+
+    func testTiltFollowsTheScreen() {
+        // Right side of the screen lower than the left, however it is held.
+        XCTAssertEqual(CatchStarsScene.tilt(x: 0.5, y: -0.8, facing: .portrait), 0.5)
+        XCTAssertEqual(CatchStarsScene.tilt(x: -0.5, y: 0.8, facing: .portraitUpsideDown), 0.5)
+        XCTAssertEqual(CatchStarsScene.tilt(x: -0.8, y: -0.5, facing: .landscapeRight), 0.5)
+        XCTAssertEqual(CatchStarsScene.tilt(x: 0.8, y: 0.5, facing: .landscapeLeft), 0.5)
+    }
+
     func testHatchingStartsBabyLife() {
         let (engine, _) = Fixture.hatchedEngine()
         XCTAssertEqual(engine.state.stage, .baby)

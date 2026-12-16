@@ -83,8 +83,14 @@ extension GameSave {
         let events = settle(speed: speed, clock: clock)
         pending += events.filter(\.isMemorable).map { PendingEvent(petID: pet.id, event: $0, date: pet.simClock) }
         modifiedAt = clock.now
-        // The button says "lights off", so a second tap must not undo it.
-        if care == .lights, !pet.isAsleep || !pet.lightsOn { return CareResult(outcome: .done) }
+        // A widget or a notification can be out of date. A tap that came too
+        // late, or twice, must not undo the care or upset the pet.
+        switch care {
+        case .lights where !pet.isAsleep || !pet.lightsOn: return CareResult(outcome: .done)
+        case .medicine where !pet.isSick: return CareResult(outcome: .refused(.notSick))
+        case .teach where !pet.isTantrum: return CareResult(outcome: .refused(.unfair))
+        default: break
+        }
         let result = perform(care.action(for: pet), speed: speed, clock: clock)
         if result.outcome.succeeded, care == .medicine {
             pending.append(PendingEvent(petID: pet.id, event: .recovered, date: pet.simClock))
@@ -157,7 +163,7 @@ extension GameSave {
 
 /// The one-tap care offered outside the app.
 enum QuickCare: String, CaseIterable {
-    case feed, clean, medicine, lights, bath
+    case feed, clean, medicine, lights, bath, teach
 
     var symbol: String {
         switch self {
@@ -166,6 +172,7 @@ enum QuickCare: String, CaseIterable {
         case .medicine: return "pills.fill"
         case .lights: return "lightbulb.slash.fill"
         case .bath: return "bathtub.fill"
+        case .teach: return "graduationcap.fill"
         }
     }
 
@@ -178,6 +185,7 @@ enum QuickCare: String, CaseIterable {
         case .medicine: return .medicine
         case .lights: return .toggleLights
         case .bath: return .bath
+        case .teach: return .scold
         }
     }
 
@@ -191,6 +199,7 @@ enum QuickCare: String, CaseIterable {
             if pet.lightsOn { list.append(.lights) }
             return list
         }
+        if pet.isTantrum { list.append(.teach) }
         if pet.poops > 0 { list.append(.clean) }
         if pet.needs.hunger < 70 { list.append(.feed) }
         if pet.needs.hygiene < 50 { list.append(.bath) }

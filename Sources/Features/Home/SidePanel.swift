@@ -100,14 +100,23 @@ struct StatusDetails: View {
             }
             row("status.mistakes", "\(pet.upbringing.careMistakes)", "exclamationmark.triangle.fill")
             row("need.discipline", "\(Int(pet.needs.discipline))", "star.fill")
-            if let form = pet.form {
-                Text(model.t("form.\(form.rawValue).trait"))
+            if let note {
+                Text(note)
                     .font(.rounded(13, .medium))
                     .foregroundStyle(palette.textDim)
                     .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What its form is like or, while growing up, how the upbringing is
+    /// going, in the same words as the hints in the album.
+    private var note: String? {
+        let pet = model.pet
+        if let form = pet.form { return model.t("form.\(form.rawValue).trait") }
+        guard pet.stage == .child || pet.stage == .teen else { return nil }
+        return model.t("status.path", model.t("form.\(pet.upbringing.adultForm().rawValue).hint"))
     }
 
     private func row(_ key: String, _ value: String, _ symbol: String) -> some View {

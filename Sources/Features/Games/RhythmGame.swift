@@ -8,6 +8,7 @@ struct RhythmGame: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var height
 
     private static let approach: TimeInterval = 1.2
     private static let beats: [Double] = [0, 0.7, 1.4, 2.1, 2.45, 2.8, 3.5, 4.2, 4.55, 4.9, 5.6, 6.3, 6.65, 7.0, 7.7, 8.4]
@@ -51,19 +52,23 @@ struct RhythmGame: View {
                             .id(flash)
                             .transition(.scale.combined(with: .opacity))
                     }
-                    Spacer()
+                    if height != .compact { Spacer() }
                 }
-                .padding(.top, 70)
+                .padding(.top, height == .compact ? 0 : 70)
+                // Sideways the rings need the whole height, so these step aside.
+                .frame(maxWidth: .infinity, alignment: height == .compact ? .leading : .center)
+                .padding(.horizontal, 24)
 
                 ring(elapsed: elapsed)
 
                 VStack {
-                    Spacer()
+                    if height != .compact { Spacer() }
                     PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage, hat: model.household.hat,
                             reaction: reaction)
                         .frame(width: 150, height: 150)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, height == .compact ? 0 : 24)
                 }
+                .frame(maxWidth: .infinity, alignment: height == .compact ? .trailing : .center)
             }
             .onChange(of: Int(elapsed * 20)) { _, _ in
                 if scenePhase == .active { expireMissed(elapsed: elapsed) }

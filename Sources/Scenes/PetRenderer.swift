@@ -176,8 +176,8 @@ enum PetRenderer {
         drawMark(&layer, body: body, look: look)
         drawFace(&layer, body: body, look: look, pose: pose)
         if look.isSenior { drawSeniorDetails(&layer, body: body) }
-        if let hat { drawHat(&layer, id: hat, body: body, look: look) }
-        drawExtras(&layer, body: body, pose: pose, size: size)
+        if let hat { drawHat(&layer, id: hat, body: body) }
+        drawExtras(&layer, body: body, pose: pose)
     }
 
     // MARK: Body

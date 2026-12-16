@@ -6,11 +6,11 @@ enum AppLanguage: String, Codable, CaseIterable, Identifiable {
     var label: String { self == .pt ? "PT" : "EN" }
     var flag: String { self == .pt ? "🇵🇹" : "🇬🇧" }
     var nativeName: String { self == .pt ? "Português" : "English" }
-    /// Dates and numbers follow the language picked in the app, not the system.
     /// The best match for the device, used until the player picks one.
     static func matching(_ preferred: [String] = Locale.preferredLanguages) -> AppLanguage {
         preferred.first.map { $0.lowercased().hasPrefix("pt") } ?? false ? .pt : .en
     }
+    /// Dates and numbers follow the language picked in the app, not the system.
     var locale: Locale { Locale(identifier: self == .pt ? "pt_PT" : "en_GB") }
 }
 
@@ -90,12 +90,16 @@ struct SharedStore {
         defaults.set(data, forKey: Self.saveKey)
     }
 
-    var hasPreferences: Bool { defaults.data(forKey: Self.preferencesKey) != nil }
-
+    /// Until the player picks a language, the app and the widget follow the
+    /// device's.
     func loadPreferences() -> Preferences {
         guard let data = defaults.data(forKey: Self.preferencesKey),
               let prefs = try? JSONDecoder().decode(Preferences.self, from: data)
-        else { return Preferences() }
+        else {
+            var fresh = Preferences()
+            fresh.language = .matching()
+            return fresh
+        }
         return prefs
     }
 
@@ -103,5 +107,4 @@ struct SharedStore {
         guard let data = try? JSONEncoder().encode(preferences) else { return }
         defaults.set(data, forKey: Self.preferencesKey)
     }
-
 }

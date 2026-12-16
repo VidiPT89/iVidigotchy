@@ -10,8 +10,19 @@ final class NotificationScheduler {
     private let center = UNUserNotificationCenter.current()
     private static let prefix = "ividigotchy.need."
 
+    /// Lets each reminder be answered with a button, without opening the app.
+    func registerActions() {
+        center.setNotificationCategories(Set(Forecast.Alert.allCases.filter { !$0.care.isEmpty }.map { alert in
+            let actions = alert.care.map { care in
+                UNNotificationAction(identifier: care.rawValue, title: localize("quick.\(care.rawValue)"),
+                                     icon: UNNotificationActionIcon(systemImageName: care.symbol))
+            }
+            return UNNotificationCategory(identifier: Self.prefix + alert.rawValue, actions: actions, intentIdentifiers: [])
+        }))
+    }
+
     func requestAuthorization() {
-        center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     func authorizationDenied() async -> Bool {
@@ -37,6 +48,7 @@ final class NotificationScheduler {
             content.title = String(format: localize(key), petName)
             content.body = String(format: localize("\(key).body"), petName)
             content.sound = .default
+            content.categoryIdentifier = Self.prefix + item.alert.rawValue
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: item.date.timeIntervalSince(now), repeats: false)
             center.add(UNNotificationRequest(identifier: Self.prefix + item.alert.rawValue,
                                              content: content, trigger: trigger))
@@ -49,6 +61,20 @@ final class NotificationScheduler {
 
     func clearDelivered() {
         center.removeAllDeliveredNotifications()
-        center.setBadgeCount(0)
+    }
+}
+
+extension Forecast.Alert {
+    /// The care that answers each reminder.
+    var care: [QuickCare] {
+        switch self {
+        case .critical: return [.medicine, .feed]
+        case .sick: return [.medicine]
+        case .hungry: return [.feed]
+        case .tantrum: return [.teach]
+        case .dirty: return [.clean]
+        case .sleepy: return [.lights]
+        case .bored, .grown: return []
+        }
     }
 }

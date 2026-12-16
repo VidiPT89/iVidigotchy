@@ -227,7 +227,9 @@ struct RoomStage: View {
                     }
                     .opacity(dragFood == food ? 0.35 : 1)
                     .gesture(foodGesture(food, petFrame: petFrame))
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(model.t("food.\(food.rawValue)")))
+                    .accessibilityValue(Text(food == favorite ? model.t("status.favorite") : ""))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { feed(food) }
                 }

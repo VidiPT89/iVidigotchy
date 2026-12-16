@@ -8,6 +8,7 @@ struct SequenceGame: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var height
 
     static let startLength = 3
     static let winningLength = 6
@@ -29,27 +30,33 @@ struct SequenceGame: View {
     @State private var flashID = UUID()
 
     var body: some View {
-        VStack(spacing: 18) {
-            Text(model.t(watching ? "seq.watch" : "seq.repeat"))
-                .font(.rounded(24, .heavy))
-                .foregroundStyle(palette.text)
-                .padding(.top, 70)
-                .contentTransition(.opacity)
-                .animation(.easeInOut, value: watching)
-            Text(model.t("seq.length", max(sequence.count, Self.startLength)))
-                .font(.rounded(15, .bold))
-                .foregroundStyle(palette.textDim)
-
-            PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage,
-                    hat: model.household.hat, reaction: reaction)
-                .frame(width: 150, height: 150)
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
-                ForEach(pads.indices, id: \.self) { i in pad(i) }
+        let compact = height == .compact
+        TwoPanes(spacing: 18) {
+            VStack(spacing: compact ? 10 : 18) {
+                Text(model.t(watching ? "seq.watch" : "seq.repeat"))
+                    .font(.rounded(24, .heavy))
+                    .foregroundStyle(palette.text)
+                    .padding(.top, compact ? 0 : 70)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut, value: watching)
+                Text(model.t("seq.length", max(sequence.count, Self.startLength)))
+                    .font(.rounded(15, .bold))
+                    .foregroundStyle(palette.textDim)
+                PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage,
+                        hat: model.household.hat, reaction: reaction)
+                    .frame(width: 150, height: 150)
             }
-            .frame(maxWidth: 380)
-            .padding(.horizontal, 24)
-            Spacer()
+        } second: {
+            VStack(spacing: 0) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                    ForEach(pads.indices, id: \.self) { i in pad(i) }
+                }
+                .frame(maxWidth: 380)
+                .padding(.horizontal, 24)
+                // Clear of the close button.
+                .padding(.trailing, compact ? 40 : 0)
+                if !compact { Spacer() }
+            }
         }
         .onAppear { visible = true; nextRound() }
         .onDisappear { visible = false; lit = nil }

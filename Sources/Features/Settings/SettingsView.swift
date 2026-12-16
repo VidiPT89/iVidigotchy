@@ -4,6 +4,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var confirmReset = false
     @State private var notificationsDenied = false
     @State private var versionTaps = 0
@@ -47,6 +48,13 @@ struct SettingsView: View {
                                 Text(model.t(notificationsDenied ? "settings.notificationsDenied" : "settings.notificationsHint"))
                                     .font(.rounded(12, .medium))
                                     .foregroundStyle(notificationsDenied ? palette.danger : palette.textDim)
+                                if notificationsDenied, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                                    Button(model.t("settings.openSystem")) { openURL(url) }
+                                        .font(.rounded(14, .bold))
+                                        .foregroundStyle(palette.primary)
+                                        .buttonStyle(.pressable)
+                                        .padding(.vertical, 4)
+                                }
                             }
                         }
 

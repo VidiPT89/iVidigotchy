@@ -192,7 +192,7 @@ extension PetRenderer {
 
     // MARK: Hats
 
-    static func drawHat(_ ctx: inout GraphicsContext, id: String, body: CGRect, look: PetAppearance) {
+    static func drawHat(_ ctx: inout GraphicsContext, id: String, body: CGRect) {
         let w = body.width
         let top = body.minY + body.height * 0.04
         let cx = body.midX
@@ -237,6 +237,35 @@ extension PetRenderer {
                                               startPoint: CGPoint(x: cx, y: top - w * 0.4),
                                               endPoint: CGPoint(x: cx, y: top)))
             drawStar(&ctx, center: CGPoint(x: cx + w * 0.04, y: top - w * 0.42), radius: w * 0.07, color: Color(hex: 0xFFD54A))
+        case "hat.straw":
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - w * 0.5, y: top - w * 0.04, width: w, height: w * 0.17)),
+                     with: .color(Color(hex: 0xE3B455)))
+            let crown = CGRect(x: cx - w * 0.26, y: top - w * 0.21, width: w * 0.52, height: w * 0.27)
+            ctx.fill(Path(roundedRect: crown, cornerRadius: w * 0.13), with: .color(Color(hex: 0xF3CE7C)))
+            ctx.fill(Path(CGRect(x: crown.minX, y: top - w * 0.04, width: crown.width, height: w * 0.07)),
+                     with: .color(Color(hex: 0xE5484D)))
+        case "hat.beanie":
+            var dome = Path()
+            dome.addArc(center: CGPoint(x: cx, y: top + w * 0.08), radius: w * 0.31,
+                        startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
+            dome.closeSubpath()
+            ctx.fill(dome, with: .color(Color(hex: 0x1F9D8A)))
+            let fold = CGRect(x: cx - w * 0.35, y: top + w * 0.01, width: w * 0.7, height: w * 0.13)
+            ctx.fill(Path(roundedRect: fold, cornerRadius: w * 0.06), with: .color(Color(hex: 0xBFF0E4)))
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - w * 0.09, y: top - w * 0.34, width: w * 0.18, height: w * 0.18)),
+                     with: .color(.white))
+        case "hat.wizard":
+            var cone = Path()
+            cone.move(to: CGPoint(x: cx - w * 0.27, y: top + w * 0.03))
+            cone.addQuadCurve(to: CGPoint(x: cx + w * 0.12, y: top - w * 0.5), control: CGPoint(x: cx - w * 0.1, y: top - w * 0.2))
+            cone.addQuadCurve(to: CGPoint(x: cx + w * 0.27, y: top + w * 0.03), control: CGPoint(x: cx + w * 0.13, y: top - w * 0.2))
+            cone.closeSubpath()
+            ctx.fill(cone, with: .linearGradient(Gradient(colors: [Color(hex: 0x6A4BD8), Color(hex: 0x2E2370)]),
+                                                 startPoint: CGPoint(x: cx, y: top - w * 0.5), endPoint: CGPoint(x: cx, y: top)))
+            ctx.fill(Path(ellipseIn: CGRect(x: cx - w * 0.43, y: top - w * 0.04, width: w * 0.86, height: w * 0.14)),
+                     with: .color(Color(hex: 0x2E2370)))
+            drawStar(&ctx, center: CGPoint(x: cx - w * 0.03, y: top - w * 0.12), radius: w * 0.06, color: Color(hex: 0xFFD54A))
+            drawStar(&ctx, center: CGPoint(x: cx + w * 0.07, y: top - w * 0.28), radius: w * 0.04, color: Color(hex: 0xFFD54A))
         case "hat.headphones":
             var band = Path()
             band.addArc(center: CGPoint(x: cx, y: body.minY + body.height * 0.4), radius: w * 0.48,
@@ -270,7 +299,7 @@ extension PetRenderer {
 
     // MARK: Extras
 
-    static func drawExtras(_ ctx: inout GraphicsContext, body: CGRect, pose: PetPose, size: CGSize) {
+    static func drawExtras(_ ctx: inout GraphicsContext, body: CGRect, pose: PetPose) {
         let w = body.width
         switch pose.face {
         case .sleeping:

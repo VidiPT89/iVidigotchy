@@ -122,7 +122,7 @@ struct RoomBackdrop: View {
                 // a tall iPad room does not blow the furniture up.
                 let glyph = min(size.height, size.width * 1.1) * spot.scale
                 let x = min(max(size.width * spot.x, glyph * 0.65), size.width - glyph * 0.65)
-                Image(systemName: item.symbol)
+                Image(systemName: item.symbol ?? "questionmark")
                     .font(.system(size: glyph))
                     .foregroundStyle(Self.color(for: item.id))
                     .shadow(color: .black.opacity(0.2), radius: 4, y: 3)
@@ -218,6 +218,8 @@ struct WallpaperView: View {
             switch id {
             case "wall.forest": base = [Color(hex: 0xCFE8C8), Color(hex: 0xA9D39E)]
             case "wall.stars": base = [Color(hex: 0x2D2A5A), Color(hex: 0x4B3F8F)]
+            case "wall.hearts": base = [Color(hex: 0xF3E4FF), Color(hex: 0xDDC6F7)]
+            case "wall.clouds": base = [Color(hex: 0x9CD3F5), Color(hex: 0xD3EDFC)]
             case "wall.dots": base = [Color(hex: 0xFFE3E8), Color(hex: 0xFFC9D4)]
             case "wall.stripes": base = [Color(hex: 0xD9EEFF), Color(hex: 0xB9DDF7)]
             default: base = [Color(hex: 0xFFE9C7), Color(hex: 0xFBD69A)]
@@ -237,6 +239,30 @@ struct WallpaperView: View {
                     for col in 0..<Int(size.width / 34) + 1 {
                         let c = CGPoint(x: CGFloat(col) * 34 + (row.isMultiple(of: 2) ? 0 : 17), y: CGFloat(row) * 34)
                         ctx.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10)), with: .color(.white.opacity(0.7)))
+                    }
+                }
+            case "wall.hearts":
+                for row in 0..<Int(size.height / 46) + 1 {
+                    for col in 0..<Int(size.width / 46) + 1 {
+                        let c = CGPoint(x: CGFloat(col) * 46 + (row.isMultiple(of: 2) ? 10 : 33), y: CGFloat(row) * 46 + 12)
+                        var heart = Path()
+                        heart.move(to: CGPoint(x: c.x, y: c.y + 9))
+                        heart.addCurve(to: CGPoint(x: c.x, y: c.y - 4), control1: CGPoint(x: c.x - 18, y: c.y - 3),
+                                       control2: CGPoint(x: c.x - 7, y: c.y - 14))
+                        heart.addCurve(to: CGPoint(x: c.x, y: c.y + 9), control1: CGPoint(x: c.x + 7, y: c.y - 14),
+                                       control2: CGPoint(x: c.x + 18, y: c.y - 3))
+                        ctx.fill(heart, with: .color(Color(hex: 0xFF8FB8).opacity(0.65)))
+                    }
+                }
+            case "wall.clouds":
+                for i in 0..<9 {
+                    let c = CGPoint(x: (CGFloat(i % 3) + (i / 3 == 1 ? 0.75 : 0.25)) / 3 * size.width,
+                                    y: (CGFloat(i / 3) * 0.19 + 0.1) * size.height)
+                    // Sized to the wall, so the shop's thumbnail matches the room.
+                    let k = size.width / 390
+                    for (dx, dy, r) in [(-16 * k, 4 * k, 11 * k), (0, -3 * k, 16 * k), (17 * k, 4 * k, 12 * k)] {
+                        ctx.fill(Path(ellipseIn: CGRect(x: c.x + dx - r, y: c.y + dy - r, width: r * 2, height: r * 2)),
+                                 with: .color(.white.opacity(0.85)))
                     }
                 }
             case "wall.stars":

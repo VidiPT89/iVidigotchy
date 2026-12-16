@@ -129,6 +129,8 @@ struct GameContainer: View {
                     }
                 }
                 .id(round)
+                // Filled, so the close button stays in the corner.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     IconButton(symbol: "xmark", label: model.t("common.close")) { dismiss() }
                         .padding(16)
@@ -165,45 +167,58 @@ struct GameResultView: View {
     let onClose: () -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
+    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            ZStack {
-                if won { ConfettiRing(active: true) }
-                PetView(stage: model.pet.stage, form: model.pet.form, mood: won ? .happy : .content, heritage: model.pet.heritage,
-                        hat: model.household.hat,
-                        reaction: Reaction(face: won ? .laughing : .content, until: Date().addingTimeInterval(1.5)))
-                    .frame(width: 180, height: 180)
+        TwoPanes(spacing: 18) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                ZStack {
+                    if won { ConfettiRing(active: true) }
+                    PetView(stage: model.pet.stage, form: model.pet.form, mood: won ? .happy : .content, heritage: model.pet.heritage,
+                            hat: model.household.hat,
+                            reaction: Reaction(face: won ? .laughing : .content, until: Date().addingTimeInterval(1.5)))
+                        .frame(width: 180, height: 180)
+                }
+                if height == .compact { Spacer(minLength: 0) }
             }
-            Text(model.t(won ? "game.win" : "game.lose"))
-                .font(.rounded(36, .heavy))
-                .foregroundStyle(palette.warmGradient)
-            Text(model.t("game.score", score))
-                .font(.rounded(18, .semibold))
-                .foregroundStyle(palette.textDim)
-            if model.newRecord {
-                Label(model.t("game.newRecord"), systemImage: "trophy.fill")
-                    .font(.rounded(16, .heavy))
-                    .foregroundStyle(palette.primary)
-            }
-            HStack(spacing: 8) {
-                CoinPill(coins: model.household.coins)
-                Text(model.t("game.coins", coins))
+        } second: {
+            VStack(spacing: height == .compact ? 10 : 18) {
+                if height == .compact { Spacer(minLength: 0) }
+                summary
+                Spacer(minLength: 0)
+                if canReplay {
+                    PrimaryButton(title: model.t("common.playAgain"), symbol: "arrow.clockwise", action: onReplay)
+                }
+                Button(model.t("common.close"), action: onClose)
                     .font(.rounded(17, .bold))
-                    .foregroundStyle(palette.success)
+                    .foregroundStyle(palette.textDim)
+                    .buttonStyle(.pressable)
+                    .padding(.bottom, height == .compact ? 0 : 12)
             }
-            Spacer()
-            if canReplay {
-                PrimaryButton(title: model.t("common.playAgain"), symbol: "arrow.clockwise", action: onReplay)
-            }
-            Button(model.t("common.close"), action: onClose)
-                .font(.rounded(17, .bold))
-                .foregroundStyle(palette.textDim)
-                .buttonStyle(.pressable)
-                .padding(.bottom, 12)
         }
-        .padding(24)
+        .padding(height == .compact ? 12 : 24)
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        Text(model.t(won ? "game.win" : "game.lose"))
+            .font(.rounded(36, .heavy))
+            .foregroundStyle(palette.warmGradient)
+        Text(model.t("game.score", score))
+            .font(.rounded(18, .semibold))
+            .foregroundStyle(palette.textDim)
+        if model.newRecord {
+            Label(model.t("game.newRecord"), systemImage: "trophy.fill")
+                .font(.rounded(16, .heavy))
+                .foregroundStyle(palette.primary)
+        }
+        HStack(spacing: 8) {
+            CoinPill(coins: model.household.coins)
+            Text(model.t("game.coins", coins))
+                .font(.rounded(17, .bold))
+                .foregroundStyle(palette.success)
+        }
     }
 }
 
@@ -212,6 +227,7 @@ struct GameResultView: View {
 struct LeftRightGame: View {
     let finish: (Int, Bool) -> Void
     @Environment(AppModel.self) private var model
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.palette) private var palette
 
     private let rounds = 5
@@ -223,11 +239,37 @@ struct LeftRightGame: View {
     @State private var visible = false
 
     var body: some View {
-        VStack(spacing: 22) {
+        let compact = height == .compact
+        ZStack {
+            if compact {
+                HStack(spacing: 28) {
+                    pet(size: 230).frame(maxWidth: .infinity)
+                    VStack(spacing: 14) {
+                        question
+                        choices
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else {
+                VStack(spacing: 22) {
+                    question.padding(.top, 70)
+                    Spacer()
+                    pet(size: 260)
+                    Spacer()
+                    choices.padding(.bottom, 30)
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
+    }
+
+    private var question: some View {
+        VStack(spacing: height == .compact ? 12 : 22) {
             Text(model.t("lr.round", round, rounds))
                 .font(.rounded(15, .bold))
                 .foregroundStyle(palette.textDim)
-                .padding(.top, 70)
             Text(model.t("lr.prompt"))
                 .font(.rounded(26, .heavy))
                 .foregroundStyle(palette.text)
@@ -239,34 +281,34 @@ struct LeftRightGame: View {
                         .symbolEffect(.bounce, value: correct)
                 }
             }
-            Spacer()
-            ZStack {
-                PetView(stage: model.pet.stage, form: model.pet.form, mood: .content, heritage: model.pet.heritage, hat: model.household.hat,
-                        reaction: verdict.map { Reaction(face: $0 ? .laughing : .refusing, until: Date().addingTimeInterval(1)) },
-                        gaze: looking.map { CGPoint(x: $0 < 0 ? -400 : 800, y: 130) })
-                    .frame(width: 260, height: 260)
-                    .rotation3DEffect(.degrees(Double(looking ?? 0) * 22), axis: (x: 0, y: 1, z: 0))
-                    .animation(.spring(response: 0.35, dampingFraction: 0.6), value: looking)
+        }
+    }
+
+    private func pet(size: CGFloat) -> some View {
+        PetView(stage: model.pet.stage, form: model.pet.form, mood: .content, heritage: model.pet.heritage, hat: model.household.hat,
+                reaction: verdict.map { Reaction(face: $0 ? .laughing : .refusing, until: Date().addingTimeInterval(1)) },
+                gaze: looking.map { CGPoint(x: $0 < 0 ? -400 : 800, y: 130) })
+            .frame(width: size, height: size)
+            .rotation3DEffect(.degrees(Double(looking ?? 0) * 22), axis: (x: 0, y: 1, z: 0))
+            .animation(.spring(response: 0.35, dampingFraction: 0.6), value: looking)
+            .overlay(alignment: .top) {
                 if let verdict {
                     Text(model.t(verdict ? "lr.correct" : "lr.wrong"))
                         .font(.rounded(24, .heavy))
                         .foregroundStyle(verdict ? palette.success : palette.danger)
                         .padding(.horizontal, 16).padding(.vertical, 8)
                         .background(.regularMaterial, in: Capsule())
-                        .offset(y: -150)
+                        .offset(y: height == .compact ? -10 : -44)
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            Spacer()
-            HStack(spacing: 16) {
-                choice(-1, "arrow.left", "lr.left")
-                choice(1, "arrow.right", "lr.right")
-            }
-            .padding(.bottom, 30)
+    }
+
+    private var choices: some View {
+        HStack(spacing: 16) {
+            choice(-1, "arrow.left", "lr.left")
+            choice(1, "arrow.right", "lr.right")
         }
-        .padding(.horizontal, 24)
-        .onAppear { visible = true }
-        .onDisappear { visible = false }
     }
 
     private func choice(_ side: CGFloat, _ symbol: String, _ key: String) -> some View {

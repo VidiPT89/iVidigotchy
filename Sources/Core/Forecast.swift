@@ -6,7 +6,7 @@ enum Forecast {
 
     /// Most pressing first: when several would land together, the top one speaks.
     enum Alert: String, CaseIterable {
-        case critical, sick, hungry, tantrum, dirty, sleepy, bored
+        case critical, sick, hungry, tantrum, dirty, sleepy, bored, grown
 
         var urgency: Int { Self.allCases.firstIndex(of: self) ?? 0 }
     }
@@ -25,7 +25,7 @@ enum Forecast {
         let step: TimeInterval = 10 * 60
         var elapsed: TimeInterval = 0
         var found: [Alert: Date] = [:]
-        var active = Set(Alert.allCases.filter { isActive($0, pet) })
+        var active = Set(Alert.allCases.filter { isActive($0, pet, since: pet.stage) })
 
         while elapsed < horizon, engine.state.isAlive, found.count < Alert.allCases.count {
             let interval = min(step, horizon - elapsed)
@@ -33,7 +33,7 @@ enum Forecast {
             elapsed += interval
             guard engine.state.isAlive else { break }
             for alert in Alert.allCases where found[alert] == nil {
-                let on = isActive(alert, engine.state)
+                let on = isActive(alert, engine.state, since: pet.stage)
                 // Only a need that goes from fine to not-fine is worth a ping.
                 if on, !active.contains(alert) {
                     found[alert] = now.addingTimeInterval(elapsed / speed)
@@ -66,7 +66,8 @@ enum Forecast {
         items.sorted { ($0.date, $0.alert.urgency) < ($1.date, $1.alert.urgency) }
     }
 
-    static func isActive(_ alert: Alert, _ pet: PetState) -> Bool {
+    /// `stage` is the one the player last saw.
+    private static func isActive(_ alert: Alert, _ pet: PetState, since stage: LifeStage) -> Bool {
         switch alert {
         case .critical: return pet.isCritical
         case .hungry: return pet.needs.hunger < 20
@@ -75,6 +76,7 @@ enum Forecast {
         case .sleepy: return pet.isAsleep && pet.lightsOn
         case .sick: return pet.isSick
         case .tantrum: return pet.isTantrum
+        case .grown: return pet.stage > stage
         }
     }
 }
