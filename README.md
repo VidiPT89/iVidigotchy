@@ -103,7 +103,7 @@ xcodebuild -project iVidigotchy.xcodeproj -scheme iVidigotchy \
 
 The suite covers simulation, routine, daily goals, family, widget, reminder and Siri care, life cycle, economy, save compatibility, cloud merge rules, localisation and app actions, including stale mini-game callbacks, explicit cloud resets, changes between simulation ticks, literal journal names, bounded needs and offline farewells.
 
-The current pet, inventory, lifetime stats, family album, discovered forms and records sync through iCloud. The journal remains local to each device. Concurrent play on two devices uses save replacement rather than merging individual actions. Explicit resets are recorded so older saves cannot restore erased progress; use the updated app on both devices. Interrupted sequence previews replay on return, and Catch the Stars pauses while the app is inactive. Physical-device checks are still needed for Siri, iCloud delivery, tilt control, audio interruptions and haptics.
+The current pet, inventory, lifetime stats, family album, discovered forms and records sync through iCloud. The journal remains local to each device. Concurrent play on two devices uses save replacement rather than merging individual actions. Explicit resets are recorded so older saves cannot restore erased progress; use the updated app on both devices. Interrupted sequence previews replay on return, and Catch the Stars pauses while the app is inactive. Updating from 1.0.0 and iCloud delivery were confirmed on a physical iPhone and iPad. Physical-device checks are still needed for Siri, tilt control, audio interruptions and haptics.
 
 ## 🔒 Privacy
 
