@@ -3,14 +3,19 @@ import SwiftUI
 /// Circles shrink towards a ring; tap as they meet it. Timing is judged
 /// against the clock, not the frame, so it is fair at any frame rate.
 struct RhythmGame: View {
+    let level: Int
     let finish: (Int, Bool) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
 
     private static let approach: TimeInterval = 1.2
-    private static let pattern: [Double] = [0, 0.7, 1.4, 2.1, 2.45, 2.8, 3.5, 4.2, 4.55, 4.9, 5.6, 6.3, 6.65, 7.0, 7.7, 8.4]
+    private static let beats: [Double] = [0, 0.7, 1.4, 2.1, 2.45, 2.8, 3.5, 4.2, 4.55, 4.9, 5.6, 6.3, 6.65, 7.0, 7.7, 8.4]
     static let winningScore = 100
+
+    /// The same tune, a little faster each level.
+    static func pattern(level: Int) -> [Double] { beats.map { $0 / (1 + 0.07 * Double(level - 1)) } }
+    private var pattern: [Double] { Self.pattern(level: level) }
 
     @State private var start = Date().addingTimeInterval(2)
     @State private var judged: [Int: Judgement] = [:]
@@ -54,7 +59,7 @@ struct RhythmGame: View {
 
                 VStack {
                     Spacer()
-                    PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, hat: model.household.hat,
+                    PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage, hat: model.household.hat,
                             reaction: reaction)
                         .frame(width: 150, height: 150)
                         .padding(.bottom, 24)
@@ -72,6 +77,8 @@ struct RhythmGame: View {
                 pausedAt = Date()
             }
         }
+        // The whole screen is the drum.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { tap() }
         .accessibilityAddTraits(.allowsDirectInteraction)
@@ -86,8 +93,8 @@ struct RhythmGame: View {
             Text(model.t("rhythm.tap"))
                 .font(.rounded(22, .heavy))
                 .foregroundStyle(palette.primary)
-            ForEach(Self.pattern.indices, id: \.self) { i in
-                let until = Self.pattern[i] - elapsed
+            ForEach(pattern.indices, id: \.self) { i in
+                let until = pattern[i] - elapsed
                 if judged[i] == nil, until > -0.2, until < Self.approach {
                     let scale = 1 + max(0, until) / Self.approach * 1.8
                     Circle()
@@ -103,9 +110,9 @@ struct RhythmGame: View {
     private func tap() {
         let elapsed = Date().timeIntervalSince(start)
         guard scenePhase == .active, elapsed > -0.3, !done else { return }
-        let candidates = Self.pattern.indices.filter { judged[$0] == nil }
-        guard let index = candidates.min(by: { abs(Self.pattern[$0] - elapsed) < abs(Self.pattern[$1] - elapsed) }) else { return }
-        let offset = abs(Self.pattern[index] - elapsed)
+        let candidates = pattern.indices.filter { judged[$0] == nil }
+        guard let index = candidates.min(by: { abs(pattern[$0] - elapsed) < abs(pattern[$1] - elapsed) }) else { return }
+        let offset = abs(pattern[index] - elapsed)
         guard offset < 0.35 else {
             model.audio.play(.miss)
             return
@@ -115,7 +122,7 @@ struct RhythmGame: View {
     }
 
     private func expireMissed(elapsed: TimeInterval) {
-        for i in Self.pattern.indices where judged[i] == nil && Self.pattern[i] - elapsed < -0.2 {
+        for i in pattern.indices where judged[i] == nil && pattern[i] - elapsed < -0.2 {
             record(.miss, for: i)
         }
     }
@@ -130,7 +137,7 @@ struct RhythmGame: View {
         }
         model.audio.play(judgement == .miss ? .miss : .hit)
         model.haptics.play(judgement == .miss ? .warning : .tap)
-        if judged.count == Self.pattern.count, !done {
+        if judged.count == pattern.count, !done {
             done = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 finish(score, score >= Self.winningScore)

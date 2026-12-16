@@ -39,7 +39,10 @@ final class LifeCycleTests: XCTestCase {
     func testLongNeglectEndsInFarewell() {
         var (engine, clock) = Fixture.hatchedEngine()
         engine.state.needs = Needs(hunger: 0, happiness: 0, energy: 50, hygiene: 0, health: 0, discipline: 0)
-        clock.advance(by: 7 * 3600)
+        clock.advance(by: 24 * 3600)
+        XCTAssertFalse(engine.update().contains(.farewell(.neglect)), "A day is not enough to lose it")
+        XCTAssertTrue(engine.state.isCritical)
+        clock.advance(by: 48 * 3600)
         let events = engine.update()
         XCTAssertTrue(events.contains(.farewell(.neglect)))
         XCTAssertFalse(engine.state.isAlive)
@@ -121,7 +124,7 @@ final class LifeCycleTests: XCTestCase {
         engine.state.stageAge = LifeStage.teen.duration - 60
         engine.state.needs.hunger = 0
         engine.state.needs.health = 0
-        engine.state.healthEmptyFor = 6 * 3600 - 60
+        engine.state.healthEmptyFor = PetEngine.farewellPatience - 60
         let events = engine.simulate(seconds: 60)
         XCTAssertEqual(events.filter { if case .farewell = $0 { return true }; return false }.count, 1)
         XCTAssertFalse(events.contains(.evolved(.adult)))

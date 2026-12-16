@@ -16,7 +16,7 @@ extension AppModel {
             $0.hasOnboarded = true
             $0.stats.petsRaised += 1
         }
-        events.filter(\.isMemorable).forEach(record)
+        events.filter(\.isMemorable).forEach { record($0) }
         if preferences.iCloudSync { cloud.push(save) }
         audio.play(.hatch)
         haptics.play(.success)
@@ -39,37 +39,35 @@ extension AppModel {
     func startNewEgg() {
         guard !pet.isAlive else { return }
         clearMoments()
-        mutate { $0.pet = PetState(now: now, seed: UInt64(now.timeIntervalSince1970)) }
+        mutate { $0.pet = $0.nextEgg(now: now) }
         WidgetCenter.shared.reloadAllTimelines()
         if preferences.iCloudSync { cloud.push(save) }
+    }
+
+    /// True once per version, at a moment the player is happy.
+    func shouldAskForReview(version: String = AppInfo.version) -> Bool {
+        guard preferences.reviewedVersion != version else { return false }
+        preferences.reviewedVersion = version
+        return true
+    }
+
+    // MARK: Routine
+
+    /// Changes the house rules from now on; time already lived keeps the old ones.
+    func setRoutine(_ routine: Routine) {
+        guard routine != pet.routine else { return }
+        settle()
+        mutate { $0.pet.routine = routine }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // MARK: Care
 
     func perform(_ action: CareAction) {
         settle()
-        var engine = makeEngine()
-        let wasSick = engine.state.isSick
-        let outcome = engine.perform(action)
-        let overfed: Bool
-        if case .feed(let food) = action { overfed = food.isTreat && engine.isOverfed } else { overfed = false }
-        mutate { save in
-            save.pet = engine.state
-            guard outcome.succeeded else { return }
-            switch action {
-            case .feed(let food):
-                switch food.group {
-                case .meals: save.stats.meals += 1
-                case .fruit: save.stats.fruits += 1
-                case .treats: save.stats.snacks += 1
-                }
-            case .bath: save.stats.baths += 1
-            case .clean: save.stats.cleanings += 1
-            case .medicine: save.stats.medicines += 1
-            case .caress: save.stats.caresses += 1
-            default: break
-            }
-        }
+        var result = CareResult(outcome: .refused(.notHatched))
+        mutate { result = $0.perform(action, speed: preferences.speed, clock: clock) }
+        let outcome = result.outcome
 
         guard case .done = outcome else {
             if case .refused(let reason) = outcome { refuse(reason) }
@@ -77,19 +75,34 @@ extension AppModel {
         }
         feedback(for: action)
 
-        if overfed {
+        if result.overfed {
             show(Toast(text: t("toast.overfed"), symbol: "exclamationmark.triangle.fill", isWarning: true))
             record(.ateTooMuch)
             react(.sick, for: 1.4)
         }
-        if action == .medicine, wasSick {
+        if action == .medicine {
             show(Toast(text: t("toast.cured"), symbol: "cross.case.fill"))
             record(.recovered)
         }
         if action == .scold {
             show(Toast(text: t("toast.disciplined"), symbol: "star.fill"))
         }
+        celebrate(result.daily)
         checkAchievements()
+    }
+
+    /// Today's goals pay out on the spot.
+    private func celebrate(_ payout: DailyProgress.Payout) {
+        for goal in payout.finished {
+            queue(Toast(text: t("toast.goal", t("goal.\(goal.rawValue)"), DailyGoal.reward), symbol: goal.symbol))
+        }
+        guard payout.fullDay else {
+            if !payout.finished.isEmpty { audio.play(.coin) }
+            return
+        }
+        queue(Toast(text: t("toast.fullDay", payout.coins - DailyGoal.reward * payout.finished.count), symbol: "checklist.checked"))
+        audio.play(.achievement)
+        haptics.play(.success)
     }
 
     private func feedback(for action: CareAction) {
@@ -181,21 +194,23 @@ extension AppModel {
 
     /// Applies a finished mini-game and returns the coins it paid.
     @discardableResult
-    func finishGame(id: UUID, score: Int, won: Bool) -> Int {
+    func finishGame(id: UUID, game: MiniGame, score: Int, won: Bool) -> Int {
         guard activeGameID == id else { return 0 }
+        newRecord = false
         activeGameID = nil
         settle()
-        var engine = makeEngine()
-        let outcome = engine.perform(.played(won: won))
-        guard outcome.succeeded else { return 0 }
-        let coins = Household.reward(forScore: score, won: won)
+        let coins = Household.reward(forScore: score, won: won, level: save.level(of: game.rawValue))
+        var result = CareResult(outcome: .refused(.notHatched))
         mutate { save in
-            save.pet = engine.state
+            result = save.perform(.played(won: won), speed: preferences.speed, clock: clock)
+            guard result.outcome.succeeded else { return }
             save.household.coins += coins
             save.stats.coinsEarned += coins
-            save.stats.gamesPlayed += 1
-            if won { save.stats.gamesWon += 1 }
+            newRecord = save.noteScore(score, game: game.rawValue)
+            if won { save.noteWin(game: game.rawValue) }
         }
+        guard result.outcome.succeeded else { return 0 }
+        celebrate(result.daily)
         audio.play(won ? .win : .lose)
         haptics.play(won ? .success : .soft)
         checkAchievements()

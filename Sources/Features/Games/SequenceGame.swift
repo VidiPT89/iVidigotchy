@@ -3,6 +3,7 @@ import SwiftUI
 /// Watch the pads light up, then repeat the pattern. Each round adds one
 /// more step; one wrong tap ends the game.
 struct SequenceGame: View {
+    let level: Int
     let finish: (Int, Bool) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
@@ -39,7 +40,7 @@ struct SequenceGame: View {
                 .font(.rounded(15, .bold))
                 .foregroundStyle(palette.textDim)
 
-            PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy,
+            PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage,
                     hat: model.household.hat, reaction: reaction)
                 .frame(width: 150, height: 150)
 
@@ -62,7 +63,8 @@ struct SequenceGame: View {
                 for pad in sequence {
                     try Task.checkCancellation()
                     flash(pad)
-                    try await Task.sleep(for: .seconds(0.6))
+                    // Quicker each level, always slow enough to follow.
+                    try await Task.sleep(for: .seconds(0.6 - 0.04 * Double(level - 1)))
                 }
                 watching = false
             } catch { lit = nil }

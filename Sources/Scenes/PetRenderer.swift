@@ -23,7 +23,8 @@ struct PetAppearance: Equatable {
     var scale: CGFloat
     var isSenior = false
 
-    static func of(stage: LifeStage, form: AdultForm?) -> PetAppearance {
+    /// The young carry the colours of the pet that came before them.
+    static func of(stage: LifeStage, form: AdultForm?, heritage: AdultForm? = nil) -> PetAppearance {
         var look: PetAppearance
         switch stage {
         case .egg, .baby:
@@ -41,6 +42,12 @@ struct PetAppearance: Equatable {
         case .adult, .senior:
             look = Self.adult(form ?? .pebble)
         }
+        if let heritage, stage < .adult {
+            let parent = Self.adult(heritage)
+            look.top = look.top.blended(with: parent.top, amount: 0.85)
+            look.bottom = look.bottom.blended(with: parent.bottom, amount: 0.85)
+            look.belly = look.belly.blended(with: parent.belly, amount: 0.85)
+        }
         if stage == .senior {
             look.isSenior = true
             look.top = look.top.blended(with: .gray, amount: 0.25)
@@ -54,11 +61,11 @@ struct PetAppearance: Equatable {
         case .astro:
             return PetAppearance(top: Color(hex: 0x9C8CFF), bottom: Color(hex: 0x4A38D0),
                                  belly: Color(hex: 0xD9D3FF), cheeks: Color(hex: 0xFF8AD8),
-                                 ears: .antenna, mark: .star, aspect: 0.9, taper: 0.25, scale: 0.72)
+                                 ears: .antenna, mark: .star, aspect: 0.9, taper: 0.25, scale: 0.66)
         case .luna:
             return PetAppearance(top: Color(hex: 0xD6E4FF), bottom: Color(hex: 0x7089D6),
                                  belly: Color(hex: 0xF2F6FF), cheeks: Color(hex: 0xB9A8FF),
-                                 ears: .bunny, mark: .crescent, aspect: 0.86, taper: 0.3, scale: 0.7)
+                                 ears: .bunny, mark: .crescent, aspect: 0.86, taper: 0.3, scale: 0.66)
         case .pudding:
             return PetAppearance(top: Color(hex: 0xFFE0A8), bottom: Color(hex: 0xD98B35),
                                  belly: Color(hex: 0xFFF3DC), cheeks: Color(hex: 0xFF7E6B),

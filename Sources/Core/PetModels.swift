@@ -107,8 +107,8 @@ struct Upbringing: Codable, Equatable {
     var weight: Double = 10
 
     func adultForm() -> AdultForm {
-        if careMistakes <= 1, disciplineAverage >= 80, happinessAverage >= 80 { return .astro }
-        if careMistakes <= 2, lightMistakes == 0, disciplineAverage >= 60 { return .luna }
+        if careMistakes <= 1, disciplineAverage >= 75, happinessAverage >= 80 { return .astro }
+        if careMistakes <= 2, lightMistakes == 0, disciplineAverage >= 65 { return .luna }
         if weight >= 30 { return .pudding }
         if careMistakes <= 3, happinessAverage >= 65 { return .sunny }
         if careMistakes <= 6 { return disciplineAverage >= 50 ? .nimbus : .ember }
@@ -132,6 +132,43 @@ enum Mood: String, Codable, CaseIterable {
         case .sick: return 0.1
         case .sleeping: return 0
         }
+    }
+}
+
+// MARK: - Routine
+
+/// The household rhythm the player picks. It travels with the pet, so the
+/// widget, the forecast and every synced device play by the same rules.
+struct Routine: Codable, Equatable {
+    static let bedHours = [20, 21, 22, 23, 0]
+    static let wakeHours = [6, 7, 8, 9, 10]
+
+    var bedHour = 22
+    var wakeHour = 7
+    /// Needs drop more slowly and the pet never leaves out of neglect.
+    var gentle = false
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let bed = c.value(.bedHour, or: bedHour)
+        let wake = c.value(.wakeHour, or: wakeHour)
+        // Only hours the settings offer, so night always has a sane length.
+        if Self.bedHours.contains(bed) { bedHour = bed }
+        if Self.wakeHours.contains(wake) { wakeHour = wake }
+        gentle = c.value(.gentle, or: gentle)
+    }
+
+    func isNight(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        return bedHour > wakeHour ? hour >= bedHour || hour < wakeHour : hour >= bedHour && hour < wakeHour
+    }
+
+    /// The next time the household wakes up, strictly after `date`.
+    func nextWake(after date: Date, calendar: Calendar = .current) -> Date {
+        calendar.nextDate(after: date, matching: DateComponents(hour: wakeHour, minute: 0),
+                          matchingPolicy: .nextTime) ?? date
     }
 }
 
@@ -160,6 +197,11 @@ struct PetState: Codable, Equatable {
     var stageAge: TimeInterval = 0
 
     var upbringing = Upbringing()
+    var routine = Routine()
+    /// The adult form of the previous pet, whose colours show in the young.
+    var heritage: AdultForm?
+    /// 1 for the first pet of the family, then one more per life.
+    var generation = 1
     var poops = 0
     var isSick = false
     var isAsleep = false
@@ -189,6 +231,11 @@ struct PetState: Codable, Equatable {
     }
 
     var isAlive: Bool { farewell == nil }
+
+    /// Health has run out and the goodbye countdown is running.
+    var isCritical: Bool {
+        stage != .egg && isAlive && needs.health <= 0 && !routine.gentle
+    }
 
     var mood: Mood {
         if isAsleep { return .sleeping }
@@ -222,7 +269,7 @@ struct PetState: Codable, Equatable {
 
 /// Things that happen to the pet. The UI turns them into effects and sounds,
 /// the journal keeps the memorable ones.
-enum PetEvent: Equatable {
+enum PetEvent: Codable, Equatable {
     case hatched
     case evolved(LifeStage)
     case pooped
@@ -315,6 +362,9 @@ extension PetState {
         age = c.value(.age, or: age)
         stageAge = c.value(.stageAge, or: stageAge)
         upbringing = c.value(.upbringing, or: upbringing)
+        routine = c.value(.routine, or: routine)
+        heritage = try? c.decodeIfPresent(AdultForm.self, forKey: .heritage)
+        generation = c.value(.generation, or: generation)
         poops = c.value(.poops, or: poops)
         isSick = c.value(.isSick, or: isSick)
         isAsleep = c.value(.isAsleep, or: isAsleep)

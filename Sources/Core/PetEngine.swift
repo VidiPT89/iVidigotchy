@@ -47,6 +47,14 @@ struct PetEngine {
     static let step: TimeInterval = 60
     /// Nobody can come back to more than this much missed time.
     static let maxCatchUp: TimeInterval = 30 * 24 * 3600
+    /// How long a tantrum waits for the player before it counts as ignored.
+    static let tantrumPatience: TimeInterval = 90 * 60
+    /// How long the lights may stay on over a sleeping pet at night.
+    static let lightsPatience: TimeInterval = 60 * 60
+    /// Waking hours with no health left before the pet goes back home.
+    static let farewellPatience: TimeInterval = 36 * 3600
+    /// Enough rest to get up once the night is over, or after a nap.
+    static let restedEnergy: Double = 60
 
     init(state: PetState, speed: Double = 1, clock: Clock = SystemClock()) {
         self.state = state
@@ -115,24 +123,25 @@ struct PetEngine {
 
     private mutating func decayNeeds(hours: Double) {
         let asleep = state.isAsleep
-        let slow = asleep ? 0.4 : 1.0
+        let pace = state.routine.gentle ? 0.6 : 1.0
+        let slow = (asleep ? 0.4 : 1.0) * pace
         let hungerRate = state.stage == .baby ? 8.0 : 5.5
         state.needs[.hunger] -= hungerRate * hours * slow
         state.needs[.happiness] -= 4.5 * hours * slow
-        state.needs[.hygiene] -= (2.5 + 3 * Double(state.poops)) * hours * (asleep ? 0.5 : 1)
+        state.needs[.hygiene] -= (2.5 + 3 * Double(state.poops)) * hours * (asleep ? 0.5 : 1) * pace
         state.needs[.discipline] -= 0.5 * hours
         state.recentSnacks = max(0, state.recentSnacks - hours)
 
         if asleep {
             // A bright room makes for poor sleep.
-            state.needs[.energy] += (state.lightsOn ? 5 : 14) * hours
+            state.needs[.energy] += (state.lightsOn ? 8 : 14) * hours
         } else {
             state.needs[.energy] -= 3.5 * hours
         }
     }
 
     private mutating func updateSleep(dt: TimeInterval) -> [PetEvent] {
-        let night = Self.isNight(state.simClock)
+        let night = state.routine.isNight(state.simClock)
         if !state.isAsleep {
             guard night || state.needs.energy < 8 else { return [] }
             state.isAsleep = true
@@ -142,18 +151,19 @@ struct PetEngine {
             return [.fellAsleep]
         }
 
-        if !night, state.needs.energy >= 90 {
+        if !night, state.needs.energy >= Self.restedEnergy {
             state.isAsleep = false
             state.lightsOn = true
             return [.wokeUp]
         }
 
-        guard state.lightsOn else {
+        // A nap in daylight is nobody's fault.
+        guard state.lightsOn, night else {
             state.lightsOnWhileAsleepFor = 0
             return []
         }
         state.lightsOnWhileAsleepFor += dt
-        if state.lightsOnWhileAsleepFor >= 30 * 60, !state.lightMistakeCounted {
+        if state.lightsOnWhileAsleepFor >= Self.lightsPatience, !state.lightMistakeCounted {
             state.lightMistakeCounted = true
             state.upbringing.lightMistakes += 1
             state.upbringing.careMistakes += 1
@@ -184,6 +194,9 @@ struct PetEngine {
             delta += 2
         }
         if state.stage == .senior { delta -= 0.5 }
+        // Nobody can help a sleeping pet, so the night is kinder.
+        if delta < 0, state.isAsleep { delta *= 0.5 }
+        if delta < 0, state.routine.gentle { delta *= 0.6 }
         state.needs[.health] += delta * hours
 
         if !state.isSick, state.needs.health < 35 {
@@ -197,7 +210,7 @@ struct PetEngine {
         guard state.stage >= .child, !state.isAsleep, !state.isSick else { return [] }
         if state.isTantrum {
             state.tantrumAge += dt
-            guard state.tantrumAge >= 20 * 60 else { return [] }
+            guard state.tantrumAge >= Self.tantrumPatience else { return [] }
             state.isTantrum = false
             state.upbringing.careMistakes += 1
             state.needs[.discipline] -= 10
@@ -206,7 +219,7 @@ struct PetEngine {
         state.tantrumTimer += dt
         guard state.tantrumTimer >= state.nextTantrumIn else { return [] }
         state.tantrumTimer = 0
-        state.nextTantrumIn = TimeInterval.random(in: 3 * 3600...6 * 3600, using: &state.rng)
+        state.nextTantrumIn = TimeInterval.random(in: 5 * 3600...9 * 3600, using: &state.rng)
         state.isTantrum = true
         state.tantrumAge = 0
         return [.tantrumStarted]
@@ -224,9 +237,12 @@ struct PetEngine {
         }
         if !events.isEmpty { state.upbringing.careMistakes += events.count }
 
-        if state.needs.health <= 0 {
-            state.healthEmptyFor += dt
-            if state.healthEmptyFor >= 6 * 3600 { events.append(say(goodbye: .neglect)) }
+        if state.routine.gentle {
+            state.healthEmptyFor = 0
+        } else if state.needs.health <= 0 {
+            // The countdown sleeps when the pet does.
+            if !state.isAsleep { state.healthEmptyFor += dt }
+            if state.healthEmptyFor >= Self.farewellPatience { events.append(say(goodbye: .neglect)) }
         } else {
             state.healthEmptyFor = 0
         }
@@ -279,12 +295,14 @@ struct PetEngine {
         state.lastUpdate = now
         state.simClock = now
         state.needs = Needs()
+        // Children of a family start out a little better behaved.
+        if state.heritage != nil { state.needs[.discipline] = 35 }
         return [.hatched]
     }
 
     mutating func perform(_ action: CareAction) -> ActionOutcome {
         guard state.stage != .egg, state.isAlive else { return .refused(.notHatched) }
-        if state.isAsleep, action != .toggleLights, action != .caress {
+        if state.isAsleep, action != .toggleLights, action != .caress, action != .medicine {
             return .refused(.asleep)
         }
 
@@ -351,12 +369,5 @@ struct PetEngine {
 
     var canPlay: Bool {
         state.stage != .egg && state.isAlive && !state.isAsleep && state.needs.energy >= 10
-    }
-
-    // MARK: Helpers
-
-    static func isNight(_ date: Date, calendar: Calendar = .current) -> Bool {
-        let hour = calendar.component(.hour, from: date)
-        return hour >= 21 || hour < 7
     }
 }

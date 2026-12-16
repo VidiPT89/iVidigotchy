@@ -15,6 +15,7 @@ enum Strings {
             common, splash, onboarding, home, needs, stages, forms, moods, actions,
             food, refusals, toasts, events, overlays, games, shop, album, stats,
             achievements, settings, howTo, notifications, widget, a11y,
+            daily, collection, routine,
         ]
         for group in groups {
             table.merge(group) { _, new in new }

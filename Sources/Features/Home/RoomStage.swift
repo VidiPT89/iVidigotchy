@@ -41,7 +41,7 @@ struct RoomStage: View {
             let floorY = size.height * 0.94
             let spot = spot
             let pet = model.pet
-            let look = PetAppearance.of(stage: pet.stage, form: pet.form)
+            let look = PetAppearance.of(stage: pet.stage, form: pet.form, heritage: pet.heritage)
             let petFrame = Self.petFrame(spot: spot, size: size, floorPetSize: floorPetSize, floorY: floorY,
                                          petX: petX, scale: look.scale)
             let petSize = petFrame.width
@@ -54,7 +54,7 @@ struct RoomStage: View {
 
                 poops(size: size, floorY: floorY)
 
-                PetView(stage: pet.stage, form: pet.form, mood: pet.mood, hat: model.household.hat,
+                PetView(stage: pet.stage, form: pet.form, mood: pet.mood, heritage: pet.heritage, hat: model.household.hat,
                         reaction: model.reaction, gaze: gaze.map { CGPoint(x: $0.x - petFrame.minX, y: $0.y - petFrame.minY) },
                         walking: walking && spot == .floor, direction: direction, shadow: spot == .floor)
                     .frame(width: petSize, height: petSize)

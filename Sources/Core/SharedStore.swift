@@ -7,6 +7,10 @@ enum AppLanguage: String, Codable, CaseIterable, Identifiable {
     var flag: String { self == .pt ? "🇵🇹" : "🇬🇧" }
     var nativeName: String { self == .pt ? "Português" : "English" }
     /// Dates and numbers follow the language picked in the app, not the system.
+    /// The best match for the device, used until the player picks one.
+    static func matching(_ preferred: [String] = Locale.preferredLanguages) -> AppLanguage {
+        preferred.first.map { $0.lowercased().hasPrefix("pt") } ?? false ? .pt : .en
+    }
     var locale: Locale { Locale(identifier: self == .pt ? "pt_PT" : "en_GB") }
 }
 
@@ -24,6 +28,8 @@ struct Preferences: Codable, Equatable {
     var notificationsEnabled = true
     var demoMode = false
     var iCloudSync = true
+    /// The app version that last asked for a review, so each asks once.
+    var reviewedVersion = ""
 
     init() {}
 
@@ -38,6 +44,7 @@ struct Preferences: Codable, Equatable {
         notificationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
         demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? false
         iCloudSync = try c.decodeIfPresent(Bool.self, forKey: .iCloudSync) ?? true
+        reviewedVersion = try c.decodeIfPresent(String.self, forKey: .reviewedVersion) ?? ""
     }
 
     var speed: Double { demoMode ? 60 : 1 }
@@ -50,12 +57,22 @@ struct SharedStore {
     static let appGroup = "group.dev.ividi.ividigotchi"
     private static let saveKey = "game.save.v1"
     private static let unreadableKey = "game.save.unreadable"
+    private static let remoteKey = "game.save.remoteCare"
     private static let preferencesKey = "preferences.v1"
 
     let defaults: UserDefaults
 
     init(defaults: UserDefaults? = nil) {
         self.defaults = defaults ?? UserDefaults(suiteName: Self.appGroup) ?? .standard
+    }
+
+    /// Changes every time the widget or Siri writes the save. Cheap to read,
+    /// so the app can check it before each of its own writes.
+    var remoteCareCount: Int { defaults.integer(forKey: Self.remoteKey) }
+
+    func saveRemoteCare(_ save: GameSave) {
+        self.save(save)
+        defaults.set(remoteCareCount + 1, forKey: Self.remoteKey)
     }
 
     func loadSave() -> GameSave? {
@@ -72,6 +89,8 @@ struct SharedStore {
         guard let data = try? JSONEncoder().encode(save) else { return }
         defaults.set(data, forKey: Self.saveKey)
     }
+
+    var hasPreferences: Bool { defaults.data(forKey: Self.preferencesKey) != nil }
 
     func loadPreferences() -> Preferences {
         guard let data = defaults.data(forKey: Self.preferencesKey),

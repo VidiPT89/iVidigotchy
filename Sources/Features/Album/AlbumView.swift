@@ -8,7 +8,7 @@ struct AlbumView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \AlbumEntry.endedAt, order: .reverse) private var album: [AlbumEntry]
     @Query(sort: \JournalEntry.date, order: .reverse) private var journal: [JournalEntry]
-    @State private var tab = 0
+    @State private var tab = AppModel.qaInitialTab
 
     var body: some View {
         ZStack {
@@ -17,8 +17,12 @@ struct AlbumView: View {
                 VStack(spacing: 16) {
                     SheetHeader(title: model.t("album.title")) { dismiss() }
                         .padding(.horizontal, -20)
-                    PillPicker(options: [(0, model.t("album.journal")), (1, model.t("album.family"))], selection: $tab)
-                    if tab == 0 { journalList } else { familyGrid }
+                    PillPicker(options: [(0, model.t("album.journal")), (1, model.t("album.familyShort")), (2, model.t("album.forms"))], selection: $tab)
+                    switch tab {
+                    case 0: journalList
+                    case 1: familyGrid
+                    default: FormsGrid()
+                    }
                 }
                 .padding(20)
             }

@@ -36,6 +36,10 @@ final class LocalizationTests: XCTestCase {
         keys += FoodGroup.allCases.flatMap { ["foodGroup.\($0.rawValue)", "food.groupHint.\($0.rawValue)"] }
         keys += AppTheme.allCases.map { "settings.theme.\($0.rawValue)" }
         keys += [FarewellReason.oldAge, .neglect].map { "album.reason.\($0.rawValue)" }
+        keys += DailyGoal.allCases.map { "goal.\($0.rawValue)" }
+        keys += AdultForm.allCases.map { "form.\($0.rawValue).hint" }
+        keys += QuickCare.allCases.map { "quick.\($0.rawValue)" }
+        keys += ["siri.feed", "siri.clean", "siri.status"]
         for key in keys {
             XCTAssertNotNil(Strings.all[key], "Missing key \(key)")
         }

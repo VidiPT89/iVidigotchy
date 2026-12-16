@@ -84,10 +84,11 @@ final class PetEngineTests: XCTestCase {
     }
 
     func testSleepingWithTheLightsOnIsACareMistake() {
-        var (engine, clock) = Fixture.hatchedEngine(hour: 20)
-        clock.advance(by: 2 * 3600)
-        let events = engine.update()
-        XCTAssertTrue(events.contains(.lightsMistake))
+        var (engine, clock) = Fixture.hatchedEngine(hour: 21)
+        clock.advance(by: 105 * 60)
+        XCTAssertFalse(engine.update().contains(.lightsMistake), "There is an hour to turn them off")
+        clock.advance(by: 30 * 60)
+        XCTAssertTrue(engine.update().contains(.lightsMistake))
         XCTAssertEqual(engine.state.upbringing.lightMistakes, 1)
     }
 
@@ -107,7 +108,9 @@ final class PetEngineTests: XCTestCase {
         var (engine, clock) = Fixture.hatchedEngine(hour: 7)
         engine.state.stage = .child
         engine.state.isTantrum = true
-        clock.advance(by: 25 * 60)
+        clock.advance(by: 80 * 60)
+        XCTAssertFalse(engine.update().contains(.tantrumIgnored))
+        clock.advance(by: 15 * 60)
         XCTAssertTrue(engine.update().contains(.tantrumIgnored))
         XCTAssertEqual(engine.state.upbringing.careMistakes, 1)
     }

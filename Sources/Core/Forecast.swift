@@ -4,8 +4,11 @@ import Foundation
 /// notifications can be booked for the right moment instead of guessed.
 enum Forecast {
 
+    /// Most pressing first: when several would land together, the top one speaks.
     enum Alert: String, CaseIterable {
-        case hungry, bored, dirty, sleepy, sick
+        case critical, sick, hungry, tantrum, dirty, sleepy, bored
+
+        var urgency: Int { Self.allCases.firstIndex(of: self) ?? 0 }
     }
 
     struct Item: Equatable {
@@ -24,7 +27,7 @@ enum Forecast {
         var found: [Alert: Date] = [:]
         var active = Set(Alert.allCases.filter { isActive($0, pet) })
 
-        while elapsed < horizon, engine.state.isAlive {
+        while elapsed < horizon, engine.state.isAlive, found.count < Alert.allCases.count {
             let interval = min(step, horizon - elapsed)
             _ = engine.simulate(seconds: interval)
             elapsed += interval
@@ -38,16 +41,40 @@ enum Forecast {
                 if on { active.insert(alert) } else { active.remove(alert) }
             }
         }
-        return found.map { Item(alert: $0.key, date: $0.value) }.sorted { $0.date < $1.date }
+        return sorted(found.map { Item(alert: $0.key, date: $0.value) })
+    }
+
+    /// Keeps the night quiet: what would ring while the household sleeps
+    /// waits for the morning, where only the most pressing alert is kept.
+    /// Bedtime itself still rings, because that is when the light goes off.
+    static func respectingTheNight(_ items: [Item], routine: Routine, calendar: Calendar = .current) -> [Item] {
+        var kept: [Item] = []
+        var mornings: [Date: Alert] = [:]
+        for item in items {
+            guard item.alert != .sleepy, routine.isNight(item.date, calendar: calendar) else {
+                kept.append(item)
+                continue
+            }
+            let morning = routine.nextWake(after: item.date, calendar: calendar)
+            if let current = mornings[morning], current.urgency <= item.alert.urgency { continue }
+            mornings[morning] = item.alert
+        }
+        return sorted(kept + mornings.map { Item(alert: $0.value, date: $0.key) })
+    }
+
+    private static func sorted(_ items: [Item]) -> [Item] {
+        items.sorted { ($0.date, $0.alert.urgency) < ($1.date, $1.alert.urgency) }
     }
 
     static func isActive(_ alert: Alert, _ pet: PetState) -> Bool {
         switch alert {
+        case .critical: return pet.isCritical
         case .hungry: return pet.needs.hunger < 20
         case .bored: return pet.needs.happiness < 20
         case .dirty: return pet.poops >= 2
         case .sleepy: return pet.isAsleep && pet.lightsOn
         case .sick: return pet.isSick
+        case .tantrum: return pet.isTantrum
         }
     }
 }

@@ -43,9 +43,32 @@ final class AlbumEntry {
         reasonRaw = (pet.farewell ?? .oldAge).rawValue
     }
 
+    init(record: FamilyRecord) {
+        petID = record.id
+        name = record.name
+        stageRaw = record.stage.rawValue
+        formRaw = record.form?.rawValue
+        bornAt = record.bornAt
+        endedAt = record.endedAt
+        age = record.age
+        reasonRaw = record.reason.rawValue
+    }
+
     var stage: LifeStage { LifeStage(rawValue: stageRaw) ?? .baby }
     var form: AdultForm? { formRaw.flatMap(AdultForm.init(rawValue:)) }
     var reason: FarewellReason { FarewellReason(rawValue: reasonRaw) ?? .oldAge }
+}
+
+extension FamilyRecord {
+    init(pet: PetState, endedAt: Date) {
+        self.init(id: pet.id, name: pet.name, stage: pet.stage, form: pet.form, bornAt: pet.bornAt,
+                  endedAt: endedAt, age: pet.age, reason: pet.farewell ?? .oldAge)
+    }
+
+    init(_ entry: AlbumEntry) {
+        self.init(id: entry.petID, name: entry.name, stage: entry.stage, form: entry.form, bornAt: entry.bornAt,
+                  endedAt: entry.endedAt, age: entry.age, reason: entry.reason)
+    }
 }
 
 enum MemoryStore {

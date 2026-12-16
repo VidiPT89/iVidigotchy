@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 // MARK: - Evolution
@@ -8,6 +9,7 @@ struct EvolutionView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     @State private var phase = 0
     @State private var pulse = false
     @State private var spin = false
@@ -24,13 +26,13 @@ struct EvolutionView: View {
                     .foregroundStyle(.white)
                 ZStack {
                     if phase < 2 {
-                        PetView(stage: previousStage, form: nil, mood: .content)
+                        PetView(stage: previousStage, form: nil, mood: .content, heritage: pet.heritage)
                             .brightness(1)
                             .scaleEffect(pulse ? 1.08 : 0.9)
                             .transition(.opacity)
                     } else {
                         ConfettiRing(active: !reduceMotion)
-                        PetView(stage: pet.stage, form: pet.form, mood: .happy, hat: model.household.hat,
+                        PetView(stage: pet.stage, form: pet.form, mood: .happy, heritage: pet.heritage, hat: model.household.hat,
                                 reaction: Reaction(face: .laughing, until: Date().addingTimeInterval(1.5)))
                             .transition(.scale(scale: 0.4).combined(with: .opacity))
                     }
@@ -58,8 +60,10 @@ struct EvolutionView: View {
                         }
                         PrimaryButton(title: model.t("common.continue")) {
                             withAnimation(.easeInOut(duration: 0.4)) { model.evolvedTo = nil }
+                            if stage == .adult, model.shouldAskForReview() { requestReview() }
                         }
                         .padding(.top, 10)
+                        if stage == .adult { SharePetButton() }
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -149,7 +153,7 @@ struct FarewellView: View {
 
             VStack(spacing: 18) {
                 Spacer()
-                PetView(stage: pet.stage, form: pet.form, mood: .sleeping, hat: model.household.hat)
+                PetView(stage: pet.stage, form: pet.form, mood: .sleeping, heritage: pet.heritage, hat: model.household.hat)
                     .frame(width: 180, height: 180)
                     .offset(y: rise ? -60 : 40)
                     .opacity(rise ? 0.85 : 1)
@@ -166,6 +170,13 @@ struct FarewellView: View {
                 Text(model.t("farewell.lived", model.duration(pet.age)))
                     .font(.rounded(14, .bold))
                     .foregroundStyle(Color(hex: 0xFCBB00))
+                if GameSave.legacy(of: pet) > 0 {
+                    Text(model.t("farewell.legacy", GameSave.legacy(of: pet)))
+                        .font(.rounded(14, .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 420)
+                }
                 Spacer()
                 PrimaryButton(title: model.t("farewell.newEgg"), symbol: "oval.portrait.fill") {
                     withAnimation(.easeInOut(duration: 0.6)) { model.startNewEgg() }

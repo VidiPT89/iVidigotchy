@@ -35,7 +35,7 @@ struct ShopView: View {
     }
 
     private var preview: some View {
-        PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, hat: model.household.hat)
+        PetView(stage: model.pet.stage, form: model.pet.form, mood: .happy, heritage: model.pet.heritage, hat: model.household.hat)
             .frame(width: 96, height: 96)
             .background(palette.surfaceRaised, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .accessibilityHidden(true)

@@ -7,6 +7,7 @@ struct PetView: View {
     let stage: LifeStage
     let form: AdultForm?
     let mood: Mood
+    var heritage: AdultForm?
     var hat: String?
     var reaction: Reaction?
     /// Where the finger is, in this view's coordinates.
@@ -22,7 +23,7 @@ struct PetView: View {
         TimelineView(.animation) { timeline in
             Canvas { ctx, size in
                 let pose = makePose(at: timeline.date, size: size)
-                PetRenderer.draw(&ctx, in: size, look: PetAppearance.of(stage: stage, form: form),
+                PetRenderer.draw(&ctx, in: size, look: PetAppearance.of(stage: stage, form: form, heritage: heritage),
                                  pose: pose, hat: hat)
             }
         }

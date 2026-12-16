@@ -153,7 +153,7 @@ struct OnboardingView: View {
             ZStack {
                 Circle().fill(palette.primary.opacity(0.18)).frame(width: 230, height: 230).blur(radius: 30)
                 ConfettiRing(active: hatched && !reduceMotion)
-                PetView(stage: .baby, form: nil, mood: .happy, reaction: joy)
+                PetView(stage: .baby, form: nil, mood: .happy, heritage: model.pet.heritage, reaction: joy)
                     .frame(width: 200, height: 200)
             }
             Text(model.t("onboarding.hatched"))

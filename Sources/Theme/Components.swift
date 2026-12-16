@@ -218,6 +218,8 @@ struct PillPicker<Value: Hashable>: View {
                 } label: {
                     Text(option.1)
                         .font(.rounded(15, .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(selected ? .white : palette.textDim)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)

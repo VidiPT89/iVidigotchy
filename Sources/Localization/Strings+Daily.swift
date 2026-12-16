@@ -1,0 +1,73 @@
+import Foundation
+
+extension Strings {
+
+    static let daily: [String: Pair] = [
+        "daily.tab": ("Hoje", "Today"),
+        "daily.title": ("Objetivos de hoje", "Today's goals"),
+        "daily.progress": ("%d de %d", "%d of %d"),
+        "daily.reward": ("+%d moedas", "+%d coins"),
+        "daily.bonus": ("Cumpre os três para ganhares um bónus.", "Finish all three for a bonus."),
+        "daily.done": ("Tudo feito por hoje. Amanhã há mais!", "All done for today. More tomorrow!"),
+        "daily.streak": ("Dias seguidos: %d", "Days in a row: %d"),
+        "goal.meals": ("Dar 3 refeições", "Serve 3 meals"),
+        "goal.fruit": ("Dar 2 peças de fruta", "Serve fruit twice"),
+        "goal.play": ("Jogar 2 mini-jogos", "Play 2 mini-games"),
+        "goal.win": ("Ganhar um mini-jogo", "Win a mini-game"),
+        "goal.bath": ("Dar um banho", "Give a bath"),
+        "goal.clean": ("Limpar o cocó", "Clean up poop"),
+        "goal.cuddle": ("Fazer 5 festinhas", "Give 5 cuddles"),
+        "goal.favorite": ("Dar a comida preferida", "Serve the favourite food"),
+        "toast.goal": ("%@: feito! +%d moedas", "%@: done! +%d coins"),
+        "toast.fullDay": ("Objetivos de hoje cumpridos! +%d moedas", "Today's goals complete! +%d coins"),
+    ]
+
+    static let collection: [String: Pair] = [
+        "album.forms": ("Formas", "Forms"),
+        "album.formsFound": ("%d de %d formas descobertas", "%d of %d forms discovered"),
+        "album.unknownForm": ("Por descobrir", "Undiscovered"),
+        "form.astro.hint": ("Quase sem erros, muito feliz e muito bem-educado.", "Hardly a mistake, very happy and very well taught."),
+        "form.luna.hint": ("Dorme sempre às escuras e porta-se bem.", "Always sleeps in the dark and behaves well."),
+        "form.pudding.hint": ("Cresce a comer guloseimas sem conta.", "Grows up on far too many treats."),
+        "form.sunny.hint": ("Feliz e com poucos erros de cuidado.", "Happy, with few care mistakes."),
+        "form.nimbus.hint": ("Alguns erros, mas com boa disciplina.", "Some mistakes, but good discipline."),
+        "form.ember.hint": ("Alguns erros e pouca disciplina.", "Some mistakes and little discipline."),
+        "form.pebble.hint": ("Muitos erros, mas sem ficar infeliz.", "Many mistakes, without being unhappy."),
+        "form.grumble.hint": ("Muitos erros e pouca alegria.", "Many mistakes and little joy."),
+        "status.generation": ("Geração", "Generation"),
+        "status.heritage": ("Descende de", "Descends from"),
+        "farewell.legacy": ("Deixou-te %d moedas. O próximo ovo vai ter as suas cores.", "It left you %d coins. The next egg will carry its colours."),
+        "share.button": ("Partilhar", "Share"),
+        "share.age": ("%@ de vida", "%@ old"),
+        "games.level": ("Nível %d", "Level %d"),
+        "games.best": ("Recorde: %d", "Best: %d"),
+        "game.newRecord": ("Novo recorde!", "New record!"),
+        "ach.fullDay": ("Dia cheio", "Full day"),
+        "ach.fullDay.desc": ("Cumpre os três objetivos de um dia.", "Finish all three goals of a day."),
+        "ach.weekStreak": ("Sem falhar", "On a roll"),
+        "ach.weekStreak.desc": ("Cumpre os objetivos 7 dias seguidos.", "Finish the goals 7 days in a row."),
+        "ach.family": ("Grande família", "Family tree"),
+        "ach.family.desc": ("Chega à terceira geração.", "Reach the third generation."),
+        "ach.allForms": ("Coleção completa", "Full collection"),
+        "ach.allForms.desc": ("Descobre as oito formas adultas.", "Discover all eight adult forms."),
+    ]
+
+    static let routine: [String: Pair] = [
+        "settings.routine": ("Rotina", "Routine"),
+        "settings.bedtime": ("Deitar", "Bedtime"),
+        "settings.wakeTime": ("Acordar", "Wake up"),
+        "settings.routineHint": ("O teu animal dorme a estas horas e não há avisos durante a noite, só o de apagar a luz.",
+                                 "Your pet sleeps during these hours. Nights are quiet, apart from the reminder to turn off the light."),
+        "settings.gentle": ("Modo tranquilo", "Gentle mode"),
+        "settings.gentleHint": ("As necessidades descem mais devagar e ele nunca se vai embora por falta de cuidados. Bom para férias e para os mais novos.",
+                                "Needs drop more slowly and your pet never leaves for lack of care. Good for holidays and younger players."),
+        "quick.feed": ("Dar de comer", "Feed"),
+        "quick.clean": ("Limpar", "Clean"),
+        "quick.medicine": ("Dar remédio", "Give medicine"),
+        "quick.lights": ("Apagar a luz", "Lights off"),
+        "quick.bath": ("Dar banho", "Give a bath"),
+        "siri.status": ("%@ está %@. O que está mais em baixo: %@, %d por cento.", "%@ is %@. Lowest need: %@, %d percent."),
+        "siri.feed": ("%@ já comeu.", "%@ has eaten."),
+        "siri.clean": ("Já está tudo limpo para %@.", "All clean for %@."),
+    ]
+}

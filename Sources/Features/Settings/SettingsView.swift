@@ -50,6 +50,18 @@ struct SettingsView: View {
                             }
                         }
 
+                        section("settings.routine", symbol: "moon.zzz.fill") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                hourPicker("settings.bedtime", hours: Routine.bedHours, value: \.bedHour)
+                                Divider()
+                                hourPicker("settings.wakeTime", hours: Routine.wakeHours, value: \.wakeHour)
+                                hint("settings.routineHint")
+                                Divider()
+                                toggle("settings.gentle", isOn: routine(\.gentle))
+                                hint("settings.gentleHint")
+                            }
+                        }
+
                         section("settings.gameplay", symbol: "gamecontroller.fill") {
                             VStack(alignment: .leading, spacing: 10) {
                                 if versionTaps >= 5 || model.preferences.demoMode {
@@ -135,6 +147,33 @@ struct SettingsView: View {
         }
     }
 
+    /// The routine lives with the pet, so changes go through the model.
+    private func routine<Value>(_ field: WritableKeyPath<Routine, Value>) -> Binding<Value> {
+        Binding {
+            model.pet.routine[keyPath: field]
+        } set: { value in
+            var routine = model.pet.routine
+            routine[keyPath: field] = value
+            model.setRoutine(routine)
+        }
+    }
+
+    private func hourPicker(_ key: String, hours: [Int], value: WritableKeyPath<Routine, Int>) -> some View {
+        HStack {
+            Text(model.t(key)).font(.rounded(16, .semibold)).foregroundStyle(palette.text)
+            Spacer()
+            Picker(model.t(key), selection: routine(value)) {
+                ForEach(hours, id: \.self) { Text(String(format: "%02d:00", $0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+            .tint(palette.primary)
+        }
+    }
+
+    private func hint(_ key: String) -> some View {
+        Text(model.t(key)).font(.rounded(12, .medium)).foregroundStyle(palette.textDim)
+    }
+
     private func toggle(_ key: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             Text(model.t(key)).font(.rounded(16, .semibold)).foregroundStyle(palette.text)
@@ -177,7 +216,7 @@ struct AboutView: View {
                     .accessibilityHidden(true)
                     HStack(spacing: 0) {
                         Text("i").foregroundStyle(palette.text)
-                        Text("Vidigotchi").foregroundStyle(palette.warmGradient)
+                        Text("Vidigotchy").foregroundStyle(palette.warmGradient)
                     }
                     .font(.rounded(38, .heavy))
                     Text(model.t("about.version", AppInfo.version))
@@ -233,7 +272,7 @@ struct HowToPlayView: View {
 
     private let topics: [(String, String)] = [
         ("life", "arrow.triangle.2.circlepath"), ("needs", "heart.circle.fill"), ("care", "hands.sparkles.fill"),
-        ("discipline", "graduationcap.fill"), ("evolution", "sparkles"), ("coins", "bag.fill"), ("gestures", "hand.tap.fill"),
+        ("discipline", "graduationcap.fill"), ("routine", "moon.zzz.fill"), ("daily", "checklist.checked"), ("evolution", "sparkles"), ("coins", "bag.fill"), ("gestures", "hand.tap.fill"),
     ]
 
     var body: some View {

@@ -13,6 +13,9 @@ enum MiniGame: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Left or Right is pure luck, so it has nothing to make harder.
+    var hasLevels: Bool { self != .leftRight }
+
     var colors: [Color] {
         switch self {
         case .leftRight: return [Color(hex: 0xFCBB00), Color(hex: 0xF99C00)]
@@ -74,9 +77,15 @@ struct GamesHubView: View {
                 Text(model.t("game.\(game.rawValue)")).font(.rounded(18, .bold)).foregroundStyle(palette.text)
                 Text(model.t("game.\(game.rawValue).desc")).font(.rounded(13, .medium)).foregroundStyle(palette.textDim)
                     .multilineTextAlignment(.leading)
-                Label(model.t("games.energyCost"), systemImage: "bolt.fill")
-                    .font(.rounded(11, .bold))
-                    .foregroundStyle(palette.primary)
+                HStack(spacing: 10) {
+                    Label(model.t("games.energyCost"), systemImage: "bolt.fill")
+                    if game.hasLevels { Text(model.t("games.level", model.save.level(of: game.rawValue))) }
+                    if let best = model.save.bestScores[game.rawValue] { Text(model.t("games.best", best)) }
+                }
+                .font(.rounded(11, .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(palette.primary)
             }
             Spacer()
             Image(systemName: "play.circle.fill").font(.system(size: 30)).foregroundStyle(palette.primary)
@@ -107,15 +116,16 @@ struct GameContainer: View {
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             } else {
                 let roundID = round
+                let level = model.save.level(of: game.rawValue)
                 let finishRound: (Int, Bool) -> Void = { score, won in
                     finish(id: roundID, score: score, won: won)
                 }
                 Group {
                     switch game {
                     case .leftRight: LeftRightGame(finish: finishRound)
-                    case .catchStars: CatchStarsGame(finish: finishRound)
-                    case .rhythm: RhythmGame(finish: finishRound)
-                    case .sequence: SequenceGame(finish: finishRound)
+                    case .catchStars: CatchStarsGame(level: level, finish: finishRound)
+                    case .rhythm: RhythmGame(level: level, finish: finishRound)
+                    case .sequence: SequenceGame(level: level, finish: finishRound)
                     }
                 }
                 .id(round)
@@ -140,7 +150,7 @@ struct GameContainer: View {
 
     private func finish(id: UUID, score: Int, won: Bool) {
         guard id == round, model.activeGameID == id, result == nil else { return }
-        let coins = model.finishGame(id: id, score: score, won: won)
+        let coins = model.finishGame(id: id, game: game, score: score, won: won)
         guard model.pet.isAlive else { dismiss(); return }
         withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { result = (score, won, coins) }
     }
@@ -161,7 +171,7 @@ struct GameResultView: View {
             Spacer()
             ZStack {
                 if won { ConfettiRing(active: true) }
-                PetView(stage: model.pet.stage, form: model.pet.form, mood: won ? .happy : .content,
+                PetView(stage: model.pet.stage, form: model.pet.form, mood: won ? .happy : .content, heritage: model.pet.heritage,
                         hat: model.household.hat,
                         reaction: Reaction(face: won ? .laughing : .content, until: Date().addingTimeInterval(1.5)))
                     .frame(width: 180, height: 180)
@@ -172,6 +182,11 @@ struct GameResultView: View {
             Text(model.t("game.score", score))
                 .font(.rounded(18, .semibold))
                 .foregroundStyle(palette.textDim)
+            if model.newRecord {
+                Label(model.t("game.newRecord"), systemImage: "trophy.fill")
+                    .font(.rounded(16, .heavy))
+                    .foregroundStyle(palette.primary)
+            }
             HStack(spacing: 8) {
                 CoinPill(coins: model.household.coins)
                 Text(model.t("game.coins", coins))
@@ -226,7 +241,7 @@ struct LeftRightGame: View {
             }
             Spacer()
             ZStack {
-                PetView(stage: model.pet.stage, form: model.pet.form, mood: .content, hat: model.household.hat,
+                PetView(stage: model.pet.stage, form: model.pet.form, mood: .content, heritage: model.pet.heritage, hat: model.household.hat,
                         reaction: verdict.map { Reaction(face: $0 ? .laughing : .refusing, until: Date().addingTimeInterval(1)) },
                         gaze: looking.map { CGPoint(x: $0 < 0 ? -400 : 800, y: 130) })
                     .frame(width: 260, height: 260)

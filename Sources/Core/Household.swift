@@ -87,8 +87,8 @@ struct Household: Codable, Equatable {
     }
 
     /// Coins earned from a mini-game score.
-    static func reward(forScore score: Int, won: Bool) -> Int {
-        max(1, score / 2) + (won ? 10 : 0)
+    static func reward(forScore score: Int, won: Bool, level: Int = 1) -> Int {
+        max(1, score / 2) + (won ? 10 + 2 * (level - 1) : 0)
     }
 }
 
@@ -114,6 +114,7 @@ struct LifetimeStats: Codable, Equatable {
 enum Achievement: String, CaseIterable, Identifiable, Codable {
     case firstHatch, firstSteps, grownUp, goldenYears, rareForm
     case tidy, gamer, saver, shopper, weekOld, perfectCare, fashion, healthy
+    case fullDay, weekStreak, family, allForms
 
     var id: String { rawValue }
 
@@ -132,10 +133,15 @@ enum Achievement: String, CaseIterable, Identifiable, Codable {
         case .perfectCare: return "heart.circle.fill"
         case .fashion: return "crown.fill"
         case .healthy: return "carrot.fill"
+        case .fullDay: return "checklist.checked"
+        case .weekStreak: return "flame.fill"
+        case .family: return "figure.2.and.child.holdinghands"
+        case .allForms: return "square.grid.3x3.fill"
         }
     }
 
-    func isMet(pet: PetState, household: Household, stats: LifetimeStats) -> Bool {
+    func isMet(in save: GameSave) -> Bool {
+        let (pet, household, stats) = (save.pet, save.household, save.stats)
         switch self {
         case .firstHatch: return stats.petsRaised >= 1
         case .firstSteps: return pet.stage >= .child
@@ -152,6 +158,10 @@ enum Achievement: String, CaseIterable, Identifiable, Codable {
                 .allSatisfy { pet.needs[$0] >= 90 }
         case .fashion: return household.hat != nil
         case .healthy: return stats.fruits >= 15
+        case .fullDay: return save.daily.streak >= 1
+        case .weekStreak: return save.daily.streak >= 7
+        case .family: return pet.generation >= 3 && pet.stage != .egg
+        case .allForms: return AdultForm.allCases.allSatisfy { save.forms[$0.rawValue] != nil }
         }
     }
 }
@@ -164,10 +174,23 @@ struct GameSave: Codable, Equatable {
     var stats = LifetimeStats()
     var achievements: [String: Date] = [:]
     var hasOnboarded = false
+    var daily = DailyProgress()
+    /// Adult forms ever raised, with the date each was first seen.
+    var forms: [String: Date] = [:]
+    var family: [FamilyRecord] = []
+    var bestScores: [String: Int] = [:]
+    var gameWins: [String: Int] = [:]
+    var pending: [PendingEvent] = []
     /// Explicit reset wins over any save from before that reset.
     var resetAt: Date?
     /// Player changes can happen between simulation ticks.
     var modifiedAt: Date?
+    /// Set while only the widget or Siri has touched this save: how recent it
+    /// was before that, which is what counts when devices are compared.
+    var syncedRevision: Date?
+
+    /// How recent the player's progress is.
+    var revision: Date { syncedRevision ?? max(pet.lastUpdate, modifiedAt ?? .distantPast) }
 
     init(now: Date) {
         pet = PetState(now: now, seed: UInt64(now.timeIntervalSince1970))
@@ -185,15 +208,14 @@ struct GameSave: Codable, Equatable {
         if !hasOnboarded { return true }
         if pet.stage == .egg, remote.pet.stage != .egg { return remote.pet.isAlive }
         if remote.pet.stage == .egg, pet.stage != .egg, pet.isAlive { return false }
-        return max(remote.pet.lastUpdate, remote.modifiedAt ?? .distantPast)
-            > max(pet.lastUpdate, modifiedAt ?? .distantPast)
+        return remote.revision > revision
     }
 
     /// Unlocks anything newly earned and returns it, for the toast.
     mutating func refreshAchievements(now: Date) -> [Achievement] {
         var fresh: [Achievement] = []
         for achievement in Achievement.allCases where achievements[achievement.rawValue] == nil {
-            if achievement.isMet(pet: pet, household: household, stats: stats) {
+            if achievement.isMet(in: self) {
                 achievements[achievement.rawValue] = now
                 fresh.append(achievement)
             }
@@ -245,7 +267,14 @@ extension GameSave {
         stats = c.value(.stats, or: stats)
         achievements = c.value(.achievements, or: achievements)
         hasOnboarded = c.value(.hasOnboarded, or: hasOnboarded)
+        daily = c.value(.daily, or: daily)
+        forms = c.value(.forms, or: forms)
+        family = c.value(.family, or: family)
+        bestScores = c.value(.bestScores, or: bestScores)
+        gameWins = c.value(.gameWins, or: gameWins)
+        pending = c.value(.pending, or: pending)
         resetAt = try c.decodeIfPresent(Date.self, forKey: .resetAt)
         modifiedAt = try c.decodeIfPresent(Date.self, forKey: .modifiedAt)
+        syncedRevision = try? c.decodeIfPresent(Date.self, forKey: .syncedRevision)
     }
 }

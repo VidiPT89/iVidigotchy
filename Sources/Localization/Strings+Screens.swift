@@ -113,6 +113,7 @@ extension Strings {
     static let album: [String: Pair] = [
         "album.title": ("Memórias", "Memories"),
         "album.family": ("Álbum da Família", "Family Album"),
+        "album.familyShort": ("Família", "Family"),
         "album.journal": ("Diário", "Journal"),
         "album.emptyFamily": ("Ainda não há memórias. Cada animal que regressar ao seu planeta fica aqui guardado.",
                               "No memories yet. Every pet that returns to its planet is kept here."),

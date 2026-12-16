@@ -56,26 +56,51 @@ final class AppModel {
     @ObservationIgnored let notifications = NotificationScheduler()
     @ObservationIgnored let cloud = CloudSync()
     @ObservationIgnored private let store: SharedStore
-    @ObservationIgnored private let clock: Clock
+    @ObservationIgnored let clock: Clock
     @ObservationIgnored private var context: ModelContext?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var ticksSinceSave = 0
+    @ObservationIgnored private var seenRemoteCare = 0
+    @ObservationIgnored private var hasBeenActive = false
+    @ObservationIgnored private var queuedToasts: [Toast] = []
+    @ObservationIgnored private var careObserver: NSObjectProtocol?
     /// Identifies the only round allowed to award a result.
     var activeGameID: UUID?
+    /// Whether the last finished round beat the player's best.
+    var newRecord = false
 
     var pet: PetState { save.pet }
     var household: Household { save.household }
     var stats: LifetimeStats { save.stats }
     var language: AppLanguage { preferences.language }
+    /// Today's goals as they stand now, even just after midnight.
+    var today: DailyProgress { save.daily.on(clock.now) }
+
+    /// Which tab a tabbed sheet opens on; only screenshots change it.
+    static var qaInitialTab: Int {
+        #if DEBUG
+        UserDefaults.standard.integer(forKey: "qaTab")
+        #else
+        0
+        #endif
+    }
 
     init(store: SharedStore = SharedStore(), clock: Clock = SystemClock()) {
         self.store = store
         self.clock = clock
         self.preferences = store.loadPreferences()
+        self.seenRemoteCare = store.remoteCareCount
         self.save = store.loadSave() ?? GameSave(now: clock.now)
+        // Until the player picks a language, follow the device's.
+        if !store.hasPreferences { preferences.language = .matching() }
         applyFeedbackPreferences()
         notifications.localize = { [weak self] key in self?.t(key) ?? key }
         cloud.onRemoteChange = { [weak self] remote in self?.adopt(remote) }
+        // Siri runs inside the app, sometimes while it is on screen.
+        careObserver = NotificationCenter.default.addObserver(
+            forName: RemoteCare.didChange, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.takeRemoteCare() }
+            }
         #if DEBUG
         applyQAArguments()
         #endif
@@ -84,6 +109,7 @@ final class AppModel {
     func attach(_ context: ModelContext) {
         guard self.context == nil else { return }
         self.context = context
+        shareFamily()
         #if DEBUG
         seedQAJournal(into: context)
         #endif
@@ -110,10 +136,15 @@ final class AppModel {
     func sceneBecameActive() {
         audio.start()
         haptics.start()
+        hasBeenActive = true
+        // iCloud first: if another device is ahead, what the widget did to
+        // this stale copy never happened.
+        reloadRemoteCare()
         if preferences.iCloudSync {
             cloud.start()
             if let remote = cloud.pull() { adopt(remote) }
         }
+        playPendingEvents()
         let away = clock.now.timeIntervalSince(save.pet.lastUpdate)
         catchUp(showSummary: away > 10 * 60)
         startTimer()
@@ -122,7 +153,11 @@ final class AppModel {
     }
 
     func sceneWentToBackground() {
+        // Siri can launch the app straight into the background. Nothing was
+        // played, so nothing may be pushed over the other devices.
+        guard hasBeenActive else { return }
         settle()
+        save.syncedRevision = nil
         timer?.invalidate()
         timer = nil
         persist()
@@ -151,10 +186,39 @@ final class AppModel {
     /// Brings the pet up to now and plays whatever happened on the way, so
     /// an action never swallows an evolution or a farewell.
     func settle(speed: Double? = nil) {
-        var engine = makeEngine(speed: speed)
-        let events = engine.update()
-        save.pet = engine.state
+        takeRemoteCare()
+        let events = save.settle(speed: speed ?? preferences.speed, clock: clock)
+        guard !events.isEmpty else { return }
+        // Written at once, so the widget never replays the same event.
+        persist()
         handle(events, live: true)
+    }
+
+    /// Picks up care given from the widget or Siri since the last look.
+    func takeRemoteCare() {
+        reloadRemoteCare()
+        playPendingEvents()
+    }
+
+    private func reloadRemoteCare() {
+        let count = store.remoteCareCount
+        guard count != seenRemoteCare else { return }
+        seenRemoteCare = count
+        if let stored = store.loadSave() { save = stored }
+    }
+
+    /// Tells the story of what happened outside the app. It waits for the
+    /// journal to be ready, so no line is dropped in a background launch.
+    private func playPendingEvents() {
+        guard context != nil, !save.pending.isEmpty else { return }
+        let pending = save.pending.filter { $0.petID == pet.id }
+        save.pending = []
+        persist()
+        for item in pending {
+            handle([item.event], live: false, at: item.date)
+            if case .evolved(let stage) = item.event, pet.isAlive { evolvedTo = stage }
+        }
+        checkAchievements()
     }
 
     func tick() {
@@ -171,9 +235,7 @@ final class AppModel {
     /// the "while you were away" card.
     private func catchUp(showSummary: Bool) {
         let before = save.pet
-        var engine = makeEngine()
-        let events = engine.update()
-        save.pet = engine.state
+        let events = save.settle(speed: preferences.speed, clock: clock)
         handle(events, live: false)
         persist()
         // A growth spurt while away still gets its reveal.
@@ -200,9 +262,9 @@ final class AppModel {
                                   before: before.needs, after: pet.needs, lines: lines)
     }
 
-    private func handle(_ events: [PetEvent], live: Bool) {
+    private func handle(_ events: [PetEvent], live: Bool, at date: Date? = nil) {
         for event in events {
-            if event.isMemorable { record(event) }
+            if event.isMemorable { record(event, at: date) }
             if case .farewell = event { clearMoments() }
             guard live else {
                 if case .farewell = event { archivePet() }
@@ -239,7 +301,7 @@ final class AppModel {
 
     // MARK: Memories
 
-    func record(_ event: PetEvent) {
+    func record(_ event: PetEvent, at date: Date? = nil) {
         let name = pet.name
         let entry: (String, [String], String)?
         switch event {
@@ -257,7 +319,7 @@ final class AppModel {
         default: entry = nil
         }
         guard let entry, let context else { return }
-        context.insert(JournalEntry(date: pet.simClock, petID: pet.id, key: entry.0,
+        context.insert(JournalEntry(date: date ?? pet.simClock, petID: pet.id, key: entry.0,
                                     arguments: entry.1, symbol: entry.2))
         try? context.save()
     }
@@ -275,23 +337,49 @@ final class AppModel {
 
     private func archivePet() {
         save.stats.longestLife = max(save.stats.longestLife, pet.age)
-        guard let context else { return }
-        let id = pet.id
-        let existing = (try? context.fetch(FetchDescriptor<AlbumEntry>(predicate: #Predicate { $0.petID == id }))) ?? []
-        guard existing.isEmpty else { return }
-        context.insert(AlbumEntry(pet: pet, endedAt: pet.simClock))
-        try? context.save()
+        if !save.family.contains(where: { $0.id == pet.id }) {
+            let gift = GameSave.legacy(of: pet)
+            save.household.coins += gift
+            save.stats.coinsEarned += gift
+            save.remember([FamilyRecord(pet: pet, endedAt: pet.simClock)])
+        }
+        shareFamily()
         persist()
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Keeps the album on this device and the family list that travels
+    /// through iCloud telling the same story.
+    private func shareFamily() {
+        guard let context else { return }
+        let album = (try? context.fetch(FetchDescriptor<AlbumEntry>())) ?? []
+        save.remember(album.map(FamilyRecord.init))
+        let known = Set(album.map(\.petID))
+        let missing = save.family.filter { !known.contains($0.id) }
+        guard !missing.isEmpty else { return }
+        missing.forEach { context.insert(AlbumEntry(record: $0)) }
+        try? context.save()
     }
 
     // MARK: Persistence
 
     /// Takes over a newer save from another device.
     func adopt(_ remote: GameSave) {
-        guard preferences.iCloudSync, save.shouldAdopt(remote) else { return }
+        guard preferences.iCloudSync else { return }
+        guard save.shouldAdopt(remote) else {
+            // This pet stays, but the other device's memories are welcome.
+            save.mergeMemories(from: remote)
+            shareFamily()
+            persist()
+            return
+        }
         clearMoments()
+        let local = save
         save = remote
+        save.pending = []
+        save.syncedRevision = nil
+        save.mergeMemories(from: local)
+        shareFamily()
         persist()
         // A pet that ended on the other device still earns its album page here.
         if !pet.isAlive { archivePet() }
@@ -340,11 +428,15 @@ final class AppModel {
             notifications.cancelAll()
             return
         }
-        let items = Forecast.upcoming(for: pet, speed: preferences.speed, from: clock.now)
-        notifications.schedule(items, petName: pet.name)
+        notifications.reschedule(for: pet, speed: preferences.speed, now: clock.now)
     }
 
     // MARK: Toasts and achievements
+
+    /// Shows a message once the ones before it have had their turn.
+    func queue(_ toast: Toast) {
+        if self.toast == nil { show(toast) } else { queuedToasts.append(toast) }
+    }
 
     func show(_ toast: Toast) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { self.toast = toast }
@@ -352,14 +444,18 @@ final class AppModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
             guard self?.toast?.id == id else { return }
             withAnimation(.easeOut(duration: 0.3)) { self?.toast = nil }
+            guard let self, !self.queuedToasts.isEmpty else { return }
+            self.show(self.queuedToasts.removeFirst())
         }
     }
 
     func checkAchievements() {
         let fresh = save.refreshAchievements(now: clock.now)
-        guard let first = fresh.first else { return }
+        guard !fresh.isEmpty else { return }
         persist()
-        show(Toast(text: t("toast.achievement", t("ach.\(first.rawValue)")), symbol: first.symbol))
+        for achievement in fresh {
+            queue(Toast(text: t("toast.achievement", t("ach.\(achievement.rawValue)")), symbol: achievement.symbol))
+        }
         audio.play(.achievement)
         haptics.play(.success)
     }
@@ -367,8 +463,10 @@ final class AppModel {
     // MARK: Mutations used by the care and shop extensions
 
     func mutate(_ change: (inout GameSave) -> Void) {
+        takeRemoteCare()
         change(&save)
         save.modifiedAt = clock.now
+        save.syncedRevision = nil
         persist()
     }
 
@@ -378,6 +476,7 @@ final class AppModel {
         reaction = nil
         bathing = false
         toast = nil
+        queuedToasts = []
         awaySummary = nil
         evolvedTo = nil
         activeGameID = nil
@@ -390,7 +489,9 @@ final class AppModel {
             try? context.delete(model: AlbumEntry.self)
             try? context.save()
         }
+        let routine = pet.routine
         save = GameSave(now: clock.now)
+        save.pet.routine = routine
         save.resetAt = clock.now
         persist()
         // Overwrite the cloud copy too, or the old pet would come straight back.

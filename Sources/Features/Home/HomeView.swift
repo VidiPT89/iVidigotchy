@@ -72,6 +72,7 @@ struct HomeView: View {
             if let raw = AppModel.qaSheet { sheet = HomeSheet(rawValue: raw) }
             if let qaRoom = AppModel.qaRoom { room = qaRoom }
             feeding = AppModel.qaFeeding
+            showStatus = AppModel.qaStatus
         }
         #endif
         .sheet(isPresented: $showStatus) {
@@ -173,7 +174,21 @@ struct HomeView: View {
         VStack(spacing: 10) {
             IconButton(symbol: "bag.fill", label: model.t("home.shop")) { sheet = .shop }
             IconButton(symbol: "book.closed.fill", label: model.t("home.album")) { sheet = .album }
-            IconButton(symbol: "trophy.fill", label: model.t("home.stats")) { sheet = .stats }
+            let today = model.today
+            IconButton(symbol: "trophy.fill",
+                       label: model.t("home.stats") + ", " + model.t("daily.title") + ": "
+                           + model.t("daily.progress", today.completed, today.goals.count)) { sheet = .stats }
+                .overlay(alignment: .bottomTrailing) {
+                    Text("\(today.completed)/\(today.goals.count)")
+                        .font(.system(size: 11, weight: .heavy, design: .rounded))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(today.isFull ? Color(hex: 0x1F8A50) : Color(hex: 0xB85F00), in: Capsule())
+                        .offset(x: 5, y: 5)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
         }
         .environment(\.palette, .light)
         .environment(\.colorScheme, .light)

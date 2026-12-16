@@ -4,7 +4,7 @@ struct StatsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
-    @State private var tab = 0
+    @State private var tab = AppModel.qaInitialTab
 
     var body: some View {
         ZStack {
@@ -13,8 +13,12 @@ struct StatsView: View {
                 VStack(spacing: 16) {
                     SheetHeader(title: model.t("stats.title")) { dismiss() }
                         .padding(.horizontal, -20)
-                    PillPicker(options: [(0, model.t("stats.tabStats")), (1, model.t("stats.tabAchievements"))], selection: $tab)
-                    if tab == 0 { statsGrid } else { achievements }
+                    PillPicker(options: [(0, model.t("daily.tab")), (1, model.t("stats.tabStats")), (2, model.t("stats.tabAchievements"))], selection: $tab)
+                    switch tab {
+                    case 0: DailyGoalsView()
+                    case 1: statsGrid
+                    default: achievements
+                    }
                 }
                 .padding(20)
             }

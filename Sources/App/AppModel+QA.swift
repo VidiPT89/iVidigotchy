@@ -5,12 +5,15 @@ import SwiftData
 /// Debug-only launch arguments to open any screen in a known state, e.g.
 /// `-qaStage adult -qaForm astro -qaSheet shop -qaSkipSplash YES`.
 /// `-qaRoom bathroom -qaBathing YES` shows the tub, `-qaFeeding YES -qaShelf fruit` the menu.
+/// `-qaTab 2` opens a tabbed sheet on its third tab, `-qaStatus YES` the status card,
+/// `-qaHeritage luna` gives the pet a parent.
 /// `-qaJournal YES` fills the journal with this life and a past one.
 extension AppModel {
 
     static var qaSkipSplash: Bool { UserDefaults.standard.bool(forKey: "qaSkipSplash") }
     static var qaSheet: String? { UserDefaults.standard.string(forKey: "qaSheet") }
     static var qaRoom: Room? { UserDefaults.standard.string(forKey: "qaRoom").flatMap(Room.init(rawValue:)) }
+    static var qaStatus: Bool { UserDefaults.standard.bool(forKey: "qaStatus") }
     static var qaFeeding: Bool { UserDefaults.standard.bool(forKey: "qaFeeding") }
     static var qaShelf: FoodGroup? { UserDefaults.standard.string(forKey: "qaShelf").flatMap(FoodGroup.init(rawValue:)) }
 
@@ -26,6 +29,8 @@ extension AppModel {
             pet.stage = stage
             if stage >= .adult { pet.form = args.string(forKey: "qaForm").flatMap(AdultForm.init(rawValue:)) ?? .sunny }
             pet.age = 2 * 86_400
+            pet.heritage = args.string(forKey: "qaHeritage").flatMap(AdultForm.init(rawValue:))
+            if pet.heritage != nil { pet.generation = 2 }
             if let mood = args.string(forKey: "qaMood") {
                 switch mood {
                 case "sick": pet.isSick = true; pet.needs.health = 30

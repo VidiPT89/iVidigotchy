@@ -178,6 +178,7 @@ final class CatchStarsScene: SKScene {
 }
 
 struct CatchStarsGame: View {
+    let level: Int
     let finish: (Int, Bool) -> Void
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -186,7 +187,8 @@ struct CatchStarsGame: View {
     @State private var time = 30
 
     /// A pet left standing in the middle catches about a dozen on its own.
-    static let goal = 20
+    static func goal(level: Int) -> Int { 18 + 2 * level }
+    private var goal: Int { Self.goal(level: level) }
 
     var body: some View {
         GeometryReader { geo in
@@ -198,7 +200,7 @@ struct CatchStarsGame: View {
                 }
                 VStack(spacing: 8) {
                     HStack(spacing: 14) {
-                        label("star.fill", "\(score) / \(Self.goal)")
+                        label("star.fill", "\(score) / \(goal)")
                         label("timer", model.t("stars.time", time))
                     }
                     Text(model.t("stars.hint"))
@@ -232,7 +234,7 @@ struct CatchStarsGame: View {
                 var pose = PetPose()
                 pose.face = .happy
                 pose.shadow = false
-                PetRenderer.draw(&ctx, in: s, look: PetAppearance.of(stage: model.pet.stage, form: model.pet.form),
+                PetRenderer.draw(&ctx, in: s, look: PetAppearance.of(stage: model.pet.stage, form: model.pet.form, heritage: model.pet.heritage),
                                  pose: pose, hat: model.household.hat)
             }
             .frame(width: 220, height: 220))
@@ -244,7 +246,7 @@ struct CatchStarsGame: View {
             model.audio.play(good ? .star : .miss)
             model.haptics.play(good ? .tap : .warning)
         }
-        scene.onFinish = { value in finish(value, value >= Self.goal) }
+        scene.onFinish = { value in finish(value, value >= goal) }
         self.scene = scene
     }
 }

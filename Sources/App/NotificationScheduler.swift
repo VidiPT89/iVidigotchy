@@ -18,6 +18,16 @@ final class NotificationScheduler {
         await center.notificationSettings().authorizationStatus == .denied
     }
 
+    /// Far enough ahead that a pet left alone for days can still call for help.
+    static let horizon: TimeInterval = 4 * 24 * 3600
+
+    func reschedule(for pet: PetState, speed: Double, now: Date) {
+        var items = Forecast.upcoming(for: pet, speed: speed, from: now, horizon: Self.horizon)
+        // Demo days last minutes, so there is no real night to respect.
+        if speed == 1 { items = Forecast.respectingTheNight(items, routine: pet.routine) }
+        schedule(items, petName: pet.name)
+    }
+
     func schedule(_ items: [Forecast.Item], petName: String) {
         cancelAll()
         let now = Date()

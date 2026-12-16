@@ -11,16 +11,22 @@
 - ✅ Six live needs: hunger, happiness, energy, hygiene, health and discipline
 - ✅ Real-time simulation that keeps running while the app is closed, with an offline catch-up summary
 - ✅ Care actions: twelve foods across meals, fruit and treats, baths in the tub, cleaning, medicine, bedtime tucked into bed and discipline
+- ✅ Your own routine: pick bedtime and wake-up time, or turn on gentle mode for holidays and younger players
+- ✅ Three daily goals with coins, a bonus and a streak
+- ✅ Families: each egg inherits the colours of the pet before it
+- ✅ Form collection with hints for the ones still to discover
 - ✅ Every pet has its own favourite food, marked with a heart once you know it
-- ✅ Four mini-games to play with the pet: Left or Right, Catch the Stars, Rhythm Tap and Sequence
+- ✅ Four mini-games to play with the pet: Left or Right, Catch the Stars, Rhythm Tap and Sequence, with records and rising levels
 - ✅ Fully procedural, animated pet: idle breathing, blinking, bouncing, moods, reactions and sleep states
 - ✅ Thought bubble that shows what your pet wants right now
 - ✅ Five furnished rooms to swipe through: living room, kitchen, bedroom, bathroom and garden
 - ✅ Dynamic day and night cycle, weather ambience, and hats, wallpapers and room decorations bought with coins
-- ✅ Local notifications when the pet is hungry, sick, sleepy or needs cleaning
-- ✅ iCloud sync: the same pet on your iPhone and iPad
+- ✅ Local notifications when the pet needs you, quiet at night, with a last call before it is too late
+- ✅ iCloud sync: the same pet and family album on your iPhone and iPad
 - ✅ Rename your pet any time from its status card
-- ✅ Home Screen widget showing the pet and its needs at a glance, plus Lock Screen widgets for the most urgent need
+- ✅ Interactive Home Screen widget: see its needs and feed, clean or cure it without opening the app, plus Lock Screen widgets for the most urgent need
+- ✅ Siri and Shortcuts: ask how your pet is, feed it or clean up
+- ✅ Share a picture card of your pet
 - ✅ Fluid SpriteKit effects: particles, hearts, bubbles, confetti and evolution flashes
 - ✅ Procedurally synthesized sound effects and music, with custom Core Haptics patterns
 - ✅ Adaptive layout for iPhone and iPad, portrait and landscape
@@ -41,7 +47,7 @@
 | Architecture | MVVM + UI-free simulation core              |
 | Persistence  | Codable save in App Group; SwiftData journal and album |
 | Sync         | iCloud key-value storage                    |
-| Widgets      | WidgetKit                                   |
+| Widgets      | WidgetKit, App Intents                      |
 | Audio        | AVAudioEngine (synthesized, no audio files) |
 | Haptics      | Core Haptics                                |
 | Project      | XcodeGen                                    |
@@ -93,9 +99,9 @@ xcodebuild -project iVidigotchy.xcodeproj -scheme iVidigotchy \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 ```
 
-The suite covers simulation, life cycle, economy, save compatibility, cloud merge rules, localisation and app actions, including stale mini-game callbacks, explicit cloud resets, changes between simulation ticks, literal journal names, bounded needs and offline farewells.
+The suite covers simulation, routine, daily goals, family, widget and Siri care, life cycle, economy, save compatibility, cloud merge rules, localisation and app actions, including stale mini-game callbacks, explicit cloud resets, changes between simulation ticks, literal journal names, bounded needs and offline farewells.
 
-The current pet, inventory and lifetime stats sync through iCloud. The journal and family album remain local to each device. Concurrent play on two devices uses save replacement rather than merging individual actions. Explicit resets are recorded so older saves cannot restore erased progress; use the updated app on both devices. Interrupted sequence previews replay on return, and Catch the Stars pauses while the app is inactive. Physical-device checks are still needed for iCloud delivery, notifications, audio interruptions and haptics.
+The current pet, inventory, lifetime stats, family album, discovered forms and records sync through iCloud. The journal remains local to each device. Concurrent play on two devices uses save replacement rather than merging individual actions. Explicit resets are recorded so older saves cannot restore erased progress; use the updated app on both devices. Interrupted sequence previews replay on return, and Catch the Stars pauses while the app is inactive. Physical-device checks are still needed for widget buttons, Siri, iCloud delivery, notifications, audio interruptions and haptics.
 
 ## 🔒 Privacy
 

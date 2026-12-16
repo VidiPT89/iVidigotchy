@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -113,7 +114,7 @@ struct PetWidgetView: View {
 
     private func petCanvas(_ pet: PetState) -> some View {
         Canvas { ctx, size in
-            PetRenderer.draw(&ctx, in: size, look: PetAppearance.of(stage: pet.stage, form: pet.form),
+            PetRenderer.draw(&ctx, in: size, look: PetAppearance.of(stage: pet.stage, form: pet.form, heritage: pet.heritage),
                              pose: .still(for: pet.mood), hat: entry.hat)
         }
     }
@@ -121,6 +122,9 @@ struct PetWidgetView: View {
     private func small(_ pet: PetState) -> some View {
         VStack(spacing: 4) {
             petCanvas(pet)
+                .overlay(alignment: .topTrailing) {
+                    if let care = QuickCare.suggestions(for: pet).first { careButton(care).frame(width: 36) }
+                }
             HStack(spacing: 4) {
                 Text(pet.name).font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(palette.text)
                     .lineLimit(1)
@@ -145,7 +149,8 @@ struct PetWidgetView: View {
                     .foregroundStyle(palette.primary)
             }
             .frame(maxWidth: 130)
-            VStack(spacing: 7) {
+            let suggestions = QuickCare.suggestions(for: pet).prefix(3)
+            VStack(spacing: suggestions.isEmpty ? 7 : 4) {
                 ForEach([NeedKind.hunger, .happiness, .energy, .hygiene, .health], id: \.self) { kind in
                     HStack(spacing: 6) {
                         Image(systemName: kind.symbol)
@@ -161,8 +166,28 @@ struct PetWidgetView: View {
                         miniBar(pet.needs[kind])
                     }
                 }
+                if !suggestions.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(suggestions, id: \.self) { careButton($0) }
+                    }
+                    .padding(.top, 2)
+                }
             }
         }
+    }
+
+    /// One tap of care, without opening the app.
+    private func careButton(_ care: QuickCare) -> some View {
+        Button(intent: QuickCareIntent(care)) {
+            Image(systemName: care.symbol)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 28)
+                .background(palette.primary, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(t("quick.\(care.rawValue)")))
     }
 
     private func miniBar(_ value: Double) -> some View {

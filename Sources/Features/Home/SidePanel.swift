@@ -94,6 +94,10 @@ struct StatusDetails: View {
             if pet.stage != .egg {
                 row("status.favorite", "\(pet.favoriteFood.emoji) \(model.t("food.\(pet.favoriteFood.rawValue)"))", "heart.fill")
             }
+            if pet.generation > 1 { row("status.generation", "\(pet.generation)", "figure.2.and.child.holdinghands") }
+            if let heritage = pet.heritage {
+                row("status.heritage", model.t("form.\(heritage.rawValue)"), "paintpalette.fill")
+            }
             row("status.mistakes", "\(pet.upbringing.careMistakes)", "exclamationmark.triangle.fill")
             row("need.discipline", "\(Int(pet.needs.discipline))", "star.fill")
             if let form = pet.form {
@@ -132,7 +136,7 @@ struct StatusCardView: View {
                 VStack(spacing: 8) {
                     SheetHeader(title: model.t("status.title")) { dismiss() }
                     HStack(spacing: 16) {
-                        PetView(stage: pet.stage, form: pet.form, mood: pet.mood, hat: model.household.hat)
+                        PetView(stage: pet.stage, form: pet.form, mood: pet.mood, heritage: pet.heritage, hat: model.household.hat)
                             .frame(width: 110, height: 110)
                             .background(palette.surfaceRaised, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                         VStack(alignment: .leading, spacing: 4) {
@@ -157,6 +161,7 @@ struct StatusCardView: View {
                     }
                     .padding(.horizontal, 20)
                     StatusDetails().card().padding(.horizontal, 20)
+                    SharePetButton().padding(.top, 8)
                 }
                 .padding(.bottom, 20)
             }

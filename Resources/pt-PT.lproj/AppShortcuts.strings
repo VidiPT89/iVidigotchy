@@ -1,0 +1,5 @@
+"How is my pet in ${applicationName}" = "Como está o meu animal no ${applicationName}";
+"Check on ${applicationName}" = "Ver como está o ${applicationName}";
+"Feed my pet in ${applicationName}" = "Dar de comer ao meu animal no ${applicationName}";
+"Feed ${applicationName}" = "Dar de comer ao ${applicationName}";
+"Clean up in ${applicationName}" = "Limpar a casa no ${applicationName}";

@@ -68,12 +68,12 @@ final class AppModelTests: XCTestCase {
     func testAClosedGamePaysNothing() {
         let id = UUID()
         let coins = model.household.coins
-        XCTAssertEqual(model.finishGame(id: id, score: 40, won: true), 0)
+        XCTAssertEqual(model.finishGame(id: id, game: .rhythm, score: 40, won: true), 0)
         XCTAssertEqual(model.household.coins, coins)
         XCTAssertEqual(model.stats.gamesPlayed, 0)
 
         model.activeGameID = id
-        let paid = model.finishGame(id: id, score: 40, won: true)
+        let paid = model.finishGame(id: id, game: .rhythm, score: 40, won: true)
         XCTAssertEqual(paid, Household.reward(forScore: 40, won: true))
         XCTAssertEqual(model.household.coins, coins + paid)
         XCTAssertEqual(model.stats.gamesWon, 1)
@@ -126,9 +126,9 @@ final class AppModelTests: XCTestCase {
     func testFinishedRoundPaysOnlyOnce() {
         let id = UUID()
         model.activeGameID = id
-        XCTAssertGreaterThan(model.finishGame(id: id, score: 40, won: true), 0)
+        XCTAssertGreaterThan(model.finishGame(id: id, game: .rhythm, score: 40, won: true), 0)
         let saved = model.save
-        XCTAssertEqual(model.finishGame(id: id, score: 40, won: true), 0)
+        XCTAssertEqual(model.finishGame(id: id, game: .rhythm, score: 40, won: true), 0)
         XCTAssertEqual(model.save, saved)
     }
 
@@ -136,10 +136,10 @@ final class AppModelTests: XCTestCase {
         let old = UUID()
         let current = UUID()
         model.activeGameID = current
-        XCTAssertEqual(model.finishGame(id: old, score: 40, won: true), 0)
+        XCTAssertEqual(model.finishGame(id: old, game: .rhythm, score: 40, won: true), 0)
         XCTAssertEqual(model.activeGameID, current)
         XCTAssertEqual(model.stats.gamesPlayed, 0)
-        XCTAssertGreaterThan(model.finishGame(id: current, score: 40, won: true), 0)
+        XCTAssertGreaterThan(model.finishGame(id: current, game: .rhythm, score: 40, won: true), 0)
     }
 
     func testRefusedGameDoesNotAwardStatsOrCoins() {
@@ -147,7 +147,7 @@ final class AppModelTests: XCTestCase {
         model.activeGameID = id
         model.mutate { $0.pet.needs.energy = 0 }
         let coins = model.household.coins
-        XCTAssertEqual(model.finishGame(id: id, score: 40, won: true), 0)
+        XCTAssertEqual(model.finishGame(id: id, game: .rhythm, score: 40, won: true), 0)
         XCTAssertEqual(model.household.coins, coins)
         XCTAssertEqual(model.stats.gamesPlayed, 0)
         XCTAssertEqual(model.stats.gamesWon, 0)
@@ -173,7 +173,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(model.awaySummary)
         XCTAssertNil(model.toast)
         XCTAssertNil(model.activeGameID)
-        XCTAssertEqual(model.finishGame(id: id, score: 100, won: true), 0)
+        XCTAssertEqual(model.finishGame(id: id, game: .rhythm, score: 100, won: true), 0)
         XCTAssertEqual(model.pet.stage, .egg)
         XCTAssertEqual(model.stats.petsRaised, 0)
     }
@@ -227,7 +227,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(synced.pet.id, remote.pet.id)
         XCTAssertNil(synced.activeGameID)
         XCTAssertNil(synced.evolvedTo)
-        XCTAssertEqual(synced.finishGame(id: round, score: 50, won: true), 0)
+        XCTAssertEqual(synced.finishGame(id: round, game: .rhythm, score: 50, won: true), 0)
     }
 
     func testRenameBetweenTicksHasANewerCloudRevision() {
