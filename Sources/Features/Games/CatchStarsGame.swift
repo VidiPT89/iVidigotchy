@@ -19,8 +19,11 @@ final class CatchStarsScene: SKScene {
         /// `stars` and `clouds` are what is still falling, anywhere above
         /// the pet. The lowest star is the one to go for.
         static func toward(stars: [CGPoint], clouds: [CGPoint], pet: CGPoint) -> Guide? {
-            guard let star = stars.filter({ $0.y > pet.y }).min(by: { $0.y < $1.y }) else { return nil }
-            if clouds.contains(where: { $0.y > pet.y && $0.y < star.y && abs($0.x - pet.x) < 55 }) { return .danger }
+            let star = stars.filter { $0.y > pet.y }.min { $0.y < $1.y }
+            // A cloud about to land comes first, star or no star.
+            let reach = star.map { $0.y } ?? pet.y + 300
+            if clouds.contains(where: { $0.y > pet.y && $0.y < reach && abs($0.x - pet.x) < 55 }) { return .danger }
+            guard let star else { return nil }
             let gap = star.x - pet.x
             if abs(gap) <= 32 { return .here }
             return gap < 0 ? .left : .right
@@ -67,7 +70,7 @@ final class CatchStarsScene: SKScene {
             motion.accelerometerUpdateInterval = 1 / 60
             motion.startAccelerometerUpdates()
         }
-        run(.sequence([.wait(forDuration: guides ? 11 : 0.8), .run { [weak self] in self?.running = true }]))
+        run(.sequence([.wait(forDuration: guides ? 13 : 0.8), .run { [weak self] in self?.running = true }]))
     }
 
     override func willMove(from view: SKView) {
@@ -239,7 +242,9 @@ struct CatchStarsGame: View {
     /// A pet left standing in the middle catches about a dozen on its own.
     /// Following beeps is slower than following the eye, so less is asked.
     static func goal(level: Int, byEar: Bool = false) -> Int { (byEar ? 12 : 18) + 2 * level }
-    private var goal: Int { Self.goal(level: level, byEar: model.playsByEar) }
+    private var goal: Int { Self.goal(level: level, byEar: byEar) }
+    /// Decided when the round starts: VoiceOver may come and go meanwhile.
+    @State private var byEar = false
 
     var body: some View {
         GeometryReader { geo in
@@ -265,10 +270,14 @@ struct CatchStarsGame: View {
                 }
                 .padding(.top, 76)
                 .allowsHitTesting(false)
-                .accessibilityHidden(model.playsByEar)
+                .accessibilityHidden(byEar)
             }
             .onAppear { makeScene(size: geo.size) }
-            .onDisappear { scene?.stop(); scene = nil }
+            .onDisappear {
+                scene?.stop()
+                scene = nil
+                model.audio.setGuiding(false)
+            }
             .onChange(of: scenePhase) { _, phase in scene?.setSuspended(phase != .active) }
         }
     }
@@ -284,6 +293,8 @@ struct CatchStarsGame: View {
 
     private func makeScene(size: CGSize) {
         guard scene == nil else { return }
+        byEar = model.playsByEar
+        let byEar = byEar
         let renderer = ImageRenderer(content:
             Canvas { ctx, s in
                 var pose = PetPose()
@@ -298,11 +309,12 @@ struct CatchStarsGame: View {
         scene.onScore = { value in score = value }
         scene.onTime = { value in time = value }
         scene.onCatch = { good in
-            model.audio.play(good ? .star : .miss, isGuide: model.playsByEar)
+            model.audio.play(good ? .star : .miss, isGuide: byEar)
             model.haptics.play(good ? .tap : .warning)
         }
         scene.onFinish = { value in finish(value, value >= goal) }
-        if model.playsByEar {
+        if byEar {
+            model.audio.setGuiding(true)
             scene.guides = true
             scene.onGuide = { guide in
                 switch guide {
@@ -312,7 +324,8 @@ struct CatchStarsGame: View {
                 case .danger: model.audio.play(.guideDanger, isGuide: true)
                 }
             }
-            model.say(model.t("stars.byEar"))
+            // After VoiceOver has read the new screen, or it talks over this.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { model.say(model.t("stars.byEar")) }
         }
         self.scene = scene
     }

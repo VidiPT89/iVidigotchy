@@ -291,8 +291,9 @@ extension GameSave {
         bestScores = c.value(.bestScores, or: bestScores)
         gameWins = c.value(.gameWins, or: gameWins)
         pending = c.value(.pending, or: pending)
-        resetAt = try c.decodeIfPresent(Date.self, forKey: .resetAt)
-        modifiedAt = try c.decodeIfPresent(Date.self, forKey: .modifiedAt)
+        // A date that cannot be read is no reason to lose the pet.
+        resetAt = try? c.decodeIfPresent(Date.self, forKey: .resetAt)
+        modifiedAt = try? c.decodeIfPresent(Date.self, forKey: .modifiedAt)
         syncedRevision = try? c.decodeIfPresent(Date.self, forKey: .syncedRevision)
     }
 }

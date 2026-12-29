@@ -45,7 +45,10 @@ final class PetEngineTests: XCTestCase {
     func testBeepsLeadToTheLowestStar() {
         let pet = CGPoint(x: 200, y: 90)
         typealias Guide = CatchStarsScene.Guide
-        XCTAssertNil(Guide.toward(stars: [], clouds: [CGPoint(x: 200, y: 300)], pet: pet))
+        XCTAssertNil(Guide.toward(stars: [], clouds: [], pet: pet))
+        XCTAssertEqual(Guide.toward(stars: [], clouds: [CGPoint(x: 200, y: 300)], pet: pet), .danger,
+                       "A cloud is announced even with no star to go for")
+        XCTAssertNil(Guide.toward(stars: [], clouds: [CGPoint(x: 200, y: 700)], pet: pet), "Still far away")
         XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 60, y: 300), CGPoint(x: 340, y: 500)], clouds: [], pet: pet), .left)
         XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 60, y: 500), CGPoint(x: 340, y: 300)], clouds: [], pet: pet), .right)
         XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 215, y: 300)], clouds: [], pet: pet), .here)
@@ -66,13 +69,43 @@ final class PetEngineTests: XCTestCase {
         XCTAssertEqual(Judgement.of(offset: 0.15, byEar: false), .good)
         XCTAssertEqual(Judgement.of(offset: 0.3, byEar: false), .miss)
         XCTAssertNil(Judgement.of(offset: 0.4, byEar: false))
-        // By ear: nobody answers a beep before hearing it.
-        XCTAssertNil(Judgement.of(offset: -0.05, byEar: true))
+        // By ear: the tap answers the beep, or lands a moment before it.
+        XCTAssertEqual(Judgement.of(offset: -0.05, byEar: true), .perfect)
+        XCTAssertNil(Judgement.of(offset: -0.3, byEar: true))
         XCTAssertEqual(Judgement.of(offset: 0.25, byEar: true), .perfect)
         XCTAssertEqual(Judgement.of(offset: 0.4, byEar: true), .good)
-        XCTAssertEqual(Judgement.of(offset: 0.5, byEar: true), .miss)
-        XCTAssertNil(Judgement.of(offset: 0.7, byEar: true))
+        XCTAssertNil(Judgement.of(offset: 0.5, byEar: true))
         XCTAssertLessThan(CatchStarsGame.goal(level: 1, byEar: true), CatchStarsGame.goal(level: 1))
+    }
+
+    func testAMissedBeatDoesNotStealTheNextTaps() {
+        // Three quick beats, as in the fast groups of the tune.
+        let pattern = [2.10, 2.45, 2.80]
+        var heard: [Int: TimeInterval] = [:]
+        var judged: Set<Int> = []
+        func tap(_ time: TimeInterval) -> (index: Int, judgement: RhythmGame.Judgement)? {
+            for i in pattern.indices where pattern[i] <= time { heard[i] = heard[i] ?? pattern[i] }
+            let answer = RhythmGame.answer(at: time, pattern: pattern, heard: heard, judged: judged)
+            if let answer { judged.insert(answer.index) }
+            return answer
+        }
+        // Slightly ahead of the first beep: it still answers that beat.
+        XCTAssertEqual(tap(2.05)?.index, 0)
+        XCTAssertEqual(tap(2.70)?.index, 1)
+        XCTAssertEqual(tap(3.05)?.index, 2)
+
+        // The first beat is never answered: the second tap belongs to the second beat.
+        heard = [:]
+        judged = []
+        let late = tap(2.70)
+        XCTAssertEqual(late?.index, 1)
+        XCTAssertEqual(late?.judgement, .perfect)
+        XCTAssertEqual(tap(3.05)?.index, 2)
+        XCTAssertNil(tap(4.0), "Nothing left to answer")
+
+        // Sound that arrives late (Bluetooth) is answered late, fairly.
+        let delayed = RhythmGame.answer(at: 2.55, pattern: [2.10], heard: [0: 2.30], judged: [])
+        XCTAssertEqual(delayed?.judgement, .perfect)
     }
 
     func testHatchingStartsBabyLife() {

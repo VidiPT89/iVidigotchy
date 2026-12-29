@@ -155,6 +155,20 @@ final class SaveCompatibilityTests: XCTestCase {
         XCTAssertTrue(loaded.hasOnboarded)
     }
 
+    func testASaveWithAnUnreadableDateStillLoads() throws {
+        var save = GameSave(now: Date(timeIntervalSince1970: 1_750_000_000))
+        save.pet.name = "Pipo"
+        save.household.coins = 77
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(save)) as? [String: Any])
+        json["modifiedAt"] = "yesterday"
+        json["resetAt"] = ["not": "a date"]
+        let loaded = try JSONDecoder().decode(GameSave.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(loaded.pet.name, "Pipo")
+        XCTAssertEqual(loaded.household.coins, 77)
+        XCTAssertNil(loaded.modifiedAt)
+        XCTAssertNil(loaded.resetAt)
+    }
+
     func testFullSaveRoundTripsUnchanged() throws {
         var (engine, clock) = Fixture.hatchedEngine()
         clock.advance(by: 30 * 3600)

@@ -168,7 +168,9 @@ final class AppModel {
         timer?.invalidate()
         timer = nil
         persist()
-        store.saveAwayMark(AwayMark(petID: pet.id, date: clock.now, needs: pet.needs))
+        if pet.stage != .egg {
+            store.saveAwayMark(AwayMark(petID: pet.id, date: clock.now, needs: pet.needs))
+        }
         if preferences.iCloudSync { cloud.push(save) }
         audio.stop()
         haptics.stop()
@@ -392,6 +394,8 @@ final class AppModel {
             return
         }
         clearMoments()
+        // What this device last saw is not where this save comes from.
+        _ = store.takeAwayMark()
         let local = save
         // Everything was erased on the other device: the album and journal
         // kept here go too, or they would bring the old family back.

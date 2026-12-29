@@ -37,6 +37,7 @@
 - ✅ Colour identity taken from [ividi.dev](https://ividi.dev/): burnt orange, amber and near-black
 - ✅ Life journal organised by pet, family album of past pets, lifetime stats and achievements
 - ✅ Accessibility: VoiceOver labels in the app and in every widget (each meter says what it measures and how full it is), Dynamic Type and Reduce Motion support
+- ✅ Every mini-game can be played without seeing the screen: with VoiceOver on, Rhythm Tap beeps on each beat and Catch the Stars beeps towards the next star
 
 ## 🛠️ Tech Stack
 

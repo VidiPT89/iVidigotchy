@@ -426,6 +426,28 @@ final class RemoteCareTests: XCTestCase {
         model.sceneWentToBackground()
     }
 
+    func testCareOnAnotherDeviceIsNotToldAsAnAbsenceHere() {
+        let synced = syncedModel()
+        synced.mutate { $0.pet.needs.hunger = 40 }
+        store.saveAwayMark(AwayMark(petID: synced.pet.id, date: clock.now, needs: synced.pet.needs))
+        clock.advance(by: 3 * 24 * 3600)
+        // The same pet, looked after on the other device a moment ago.
+        var remote = synced.save
+        remote.pet.needs.hunger = 90
+        remote.modifiedAt = clock.now
+        synced.adopt(remote)
+        XCTAssertEqual(synced.pet.needs.hunger, 90, "The other device is ahead")
+        XCTAssertNil(store.takeAwayMark(), "What this device last saw no longer applies")
+    }
+
+    func testAnEggLeavesNoMark() {
+        let fresh = AppModel(store: store, clock: clock)
+        fresh.resetEverything()
+        fresh.sceneBecameActive()
+        fresh.sceneWentToBackground()
+        XCTAssertNil(store.takeAwayMark())
+    }
+
     func testAMarkLeftForAnotherPetIsIgnored() {
         store.saveAwayMark(AwayMark(petID: UUID(), date: clock.now.addingTimeInterval(-3600), needs: Needs()))
         model.sceneBecameActive()

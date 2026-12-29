@@ -31,8 +31,10 @@ final class Haptics {
         engine = nil
     }
 
-    func play(_ pattern: Pattern) {
-        guard isEnabled else { return }
+    /// A guide is the beat itself for someone playing by ear, so it is
+    /// felt even with vibration off.
+    func play(_ pattern: Pattern, isGuide: Bool = false) {
+        guard isEnabled || isGuide else { return }
         switch pattern {
         case .tap: light.impactOccurred(intensity: 0.7)
         case .soft: soft.impactOccurred()

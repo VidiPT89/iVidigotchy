@@ -35,6 +35,15 @@ final class AudioEngine {
         core.run { $0.setMusic(enabled) }
     }
 
+    /// While a game is played by ear its beeps are the whole game, so they
+    /// are heard even with the ring switch on silent, like VoiceOver itself.
+    func setGuiding(_ on: Bool) {
+        core.run { $0.setGuiding(on) }
+    }
+
+    /// How long a sound takes to reach the ear, e.g. over Bluetooth.
+    var outputDelay: TimeInterval { min(0.3, AVAudioSession.sharedInstance().outputLatency) }
+
     /// `pan` runs from -1 (left) to 1 (right). A guide is the game itself
     /// for someone who cannot see it, so it plays even with sounds off.
     func play(_ sound: Sound, pan: Float = 0, isGuide: Bool = false) {
@@ -49,6 +58,7 @@ private final class AudioCore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.ividi.ividigotchy.audio", qos: .userInitiated)
     private var engine: AVAudioEngine?
     private var voices: [AVAudioPlayerNode] = []
+    private var guiding = false
     private var nextVoice = 0
     private let musicPlayer = AVAudioPlayerNode()
     private var musicBuffer: AVAudioPCMBuffer?
@@ -106,9 +116,8 @@ private final class AudioCore: @unchecked Sendable {
         guard !isRunning || engine?.isRunning != true else { return }
         let engine = prepare()
         // Ambient, so the pet never silences the player's own music.
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-        try? session.setActive(true)
+        applyCategory()
+        try? AVAudioSession.sharedInstance().setActive(true)
         do {
             try engine.start()
             isRunning = true
@@ -117,6 +126,17 @@ private final class AudioCore: @unchecked Sendable {
         } catch {
             isRunning = false
         }
+    }
+
+    func setGuiding(_ on: Bool) {
+        guard guiding != on else { return }
+        guiding = on
+        applyCategory()
+    }
+
+    private func applyCategory() {
+        try? AVAudioSession.sharedInstance().setCategory(guiding ? .playback : .ambient, mode: .default,
+                                                         options: [.mixWithOthers])
     }
 
     func stop() {
