@@ -8,6 +8,7 @@ import SwiftData
 /// `-qaTab 2` opens a tabbed sheet on its third tab, `-qaStatus YES` the status card,
 /// `-qaHeritage luna` gives the pet a parent.
 /// `-qaJournal YES` fills the journal with this life and a past one.
+/// `-qaByEar YES` plays Rhythm Tap and Catch the Stars with the VoiceOver beeps.
 extension AppModel {
 
     static var qaSkipSplash: Bool { UserDefaults.standard.bool(forKey: "qaSkipSplash") }
@@ -20,6 +21,7 @@ extension AppModel {
     func applyQAArguments() {
         let args = UserDefaults.standard
         if let lang = args.string(forKey: "qaLang").flatMap(AppLanguage.init(rawValue:)) { preferences.language = lang }
+        forcesAudioCues = args.bool(forKey: "qaByEar")
         if let theme = args.string(forKey: "qaTheme").flatMap(AppTheme.init(rawValue:)) { preferences.theme = theme }
         guard let stage = args.string(forKey: "qaStage").flatMap(LifeStage.init(rawValue:)) else { return }
         // A made-up pet must never travel to the other devices.

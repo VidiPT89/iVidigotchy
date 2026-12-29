@@ -43,6 +43,10 @@ final class AppModel {
     @ObservationIgnored var bathRound = 0
     var toast: Toast?
     var awaySummary: AwaySummary?
+    /// Set by a test launch to try the games by ear without VoiceOver.
+    var forcesAudioCues = false
+    /// The games that are normally read by eye speak in beeps instead.
+    var playsByEar: Bool { forcesAudioCues || UIAccessibility.isVoiceOverRunning }
     var evolvedTo: LifeStage?
     /// How many themed layers are stacked (root, sheets, covers); the top
     /// one hosts the toasts.
@@ -143,9 +147,13 @@ final class AppModel {
             cloud.start()
             if let remote = cloud.pull() { adopt(remote) }
         }
+        // A tap on the widget brings the pet up to date without the player
+        // seeing any of it, so the absence counts from when the app closed.
+        let left = store.takeAwayMark().flatMap { $0.petID == pet.id ? $0 : nil }
+        let unseen = save.pending.filter { $0.petID == pet.id }.map(\.event)
         playPendingEvents()
-        let away = clock.now.timeIntervalSince(save.pet.lastUpdate)
-        catchUp(showSummary: away > 10 * 60)
+        let away = clock.now.timeIntervalSince(left?.date ?? save.pet.lastUpdate)
+        catchUp(showSummary: away > 10 * 60, since: left, unseen: unseen)
         startTimer()
         notifications.cancelAll()
         notifications.clearDelivered()
@@ -160,6 +168,7 @@ final class AppModel {
         timer?.invalidate()
         timer = nil
         persist()
+        store.saveAwayMark(AwayMark(petID: pet.id, date: clock.now, needs: pet.needs))
         if preferences.iCloudSync { cloud.push(save) }
         audio.stop()
         haptics.stop()
@@ -232,9 +241,9 @@ final class AppModel {
 
     /// Runs the missed time in one go and, after a real absence, prepares
     /// the "while you were away" card.
-    private func catchUp(showSummary: Bool) {
+    private func catchUp(showSummary: Bool, since left: AwayMark? = nil, unseen: [PetEvent] = []) {
         let before = save.pet
-        let events = save.settle(speed: preferences.speed, clock: clock)
+        var events = save.settle(speed: preferences.speed, clock: clock)
         handle(events, live: false)
         persist()
         // A growth spurt while away still gets its reveal.
@@ -247,6 +256,8 @@ final class AppModel {
         // A farewell tells its own story; no summary on top of it.
         guard showSummary, before.stage != .egg, before.isAlive, pet.isAlive else { return }
 
+        // What the widget already lived through belongs in the story too.
+        events = unseen + events
         var lines: [String] = []
         let poops = events.filter { $0 == .pooped }.count
         if poops > 0 { lines.append(poops == 1 ? t("event.pooped.one") : t("event.pooped", poops)) }
@@ -257,8 +268,8 @@ final class AppModel {
         for case .evolved(let stage) in events {
             lines.append(t("event.evolved", pet.name, t("stage.\(stage.rawValue)")))
         }
-        awaySummary = AwaySummary(duration: clock.now.timeIntervalSince(before.lastUpdate),
-                                  before: before.needs, after: pet.needs, lines: lines)
+        awaySummary = AwaySummary(duration: clock.now.timeIntervalSince(left?.date ?? before.lastUpdate),
+                                  before: left?.needs ?? before.needs, after: pet.needs, lines: lines)
     }
 
     private func handle(_ events: [PetEvent], live: Bool, at date: Date? = nil) {

@@ -398,6 +398,42 @@ final class RemoteCareTests: XCTestCase {
         XCTAssertEqual(model.stats.caresses, 1)
     }
 
+    func testTheAwaySummaryCountsFromWhenTheAppClosedAndNotFromTheWidget() {
+        model.sceneBecameActive()
+        model.awaySummary = nil
+        let hunger = model.pet.needs.hunger
+        model.sceneWentToBackground()
+        clock.advance(by: 2 * 3600)
+        RemoteCare.perform(.feed, store: store, clock: clock)
+        clock.advance(by: 60)
+
+        let reopened = AppModel(store: store, clock: clock)
+        reopened.sceneBecameActive()
+        let summary = reopened.awaySummary
+        XCTAssertEqual(summary?.duration ?? 0, 2 * 3600 + 60, accuracy: 1)
+        XCTAssertEqual(summary?.before.hunger ?? -1, hunger, accuracy: 0.01, "As the player last saw it")
+        reopened.sceneWentToBackground()
+    }
+
+    func testAShortLookAwayShowsNoSummary() {
+        model.sceneBecameActive()
+        model.awaySummary = nil
+        model.sceneWentToBackground()
+        clock.advance(by: 5 * 60)
+        RemoteCare.perform(.feed, store: store, clock: clock)
+        model.sceneBecameActive()
+        XCTAssertNil(model.awaySummary)
+        model.sceneWentToBackground()
+    }
+
+    func testAMarkLeftForAnotherPetIsIgnored() {
+        store.saveAwayMark(AwayMark(petID: UUID(), date: clock.now.addingTimeInterval(-3600), needs: Needs()))
+        model.sceneBecameActive()
+        XCTAssertNil(model.awaySummary)
+        XCTAssertNil(store.takeAwayMark(), "Taken once, never read again")
+        model.sceneWentToBackground()
+    }
+
     func testTappingLightsOffTwiceKeepsThemOff() {
         model.mutate { $0.pet.isAsleep = true; $0.pet.needs.energy = 30 }
         RemoteCare.perform(.lights, store: store, clock: clock)

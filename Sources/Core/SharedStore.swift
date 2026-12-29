@@ -53,6 +53,13 @@ struct Preferences: Codable, Equatable {
     var speed: Double { demoMode ? 60 : 1 }
 }
 
+/// How the pet was when the player last closed the app on this device.
+struct AwayMark: Codable, Equatable {
+    var petID: UUID
+    var date: Date
+    var needs: Needs
+}
+
 /// Saved game and preferences, kept in the App Group so the widget reads
 /// exactly what the app wrote: the pet, and the language to describe it in.
 struct SharedStore {
@@ -62,6 +69,7 @@ struct SharedStore {
     private static let unreadableKey = "game.save.unreadable"
     private static let remoteKey = "game.save.remoteCare"
     private static let preferencesKey = "preferences.v1"
+    private static let awayKey = "away.mark"
 
     let defaults: UserDefaults
 
@@ -76,6 +84,20 @@ struct SharedStore {
     func saveRemoteCare(_ save: GameSave) {
         self.save(save)
         defaults.set(remoteCareCount + 1, forKey: Self.remoteKey)
+    }
+
+    /// Left behind when the app closes and taken back when it opens, so the
+    /// absence is measured from the app's own last look and not from the
+    /// last tap on the widget.
+    func saveAwayMark(_ mark: AwayMark) {
+        guard let data = try? JSONEncoder().encode(mark) else { return }
+        defaults.set(data, forKey: Self.awayKey)
+    }
+
+    func takeAwayMark() -> AwayMark? {
+        guard let data = defaults.data(forKey: Self.awayKey) else { return nil }
+        defaults.removeObject(forKey: Self.awayKey)
+        return try? JSONDecoder().decode(AwayMark.self, from: data)
     }
 
     func loadSave() -> GameSave? {

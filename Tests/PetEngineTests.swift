@@ -42,6 +42,39 @@ final class PetEngineTests: XCTestCase {
         XCTAssertEqual(CatchStarsScene.tilt(x: 0.8, y: 0.5, facing: .landscapeLeft), 0.5)
     }
 
+    func testBeepsLeadToTheLowestStar() {
+        let pet = CGPoint(x: 200, y: 90)
+        typealias Guide = CatchStarsScene.Guide
+        XCTAssertNil(Guide.toward(stars: [], clouds: [CGPoint(x: 200, y: 300)], pet: pet))
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 60, y: 300), CGPoint(x: 340, y: 500)], clouds: [], pet: pet), .left)
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 60, y: 500), CGPoint(x: 340, y: 300)], clouds: [], pet: pet), .right)
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 215, y: 300)], clouds: [], pet: pet), .here)
+        // A star already below the pet is gone: the next one counts.
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 60, y: 40), CGPoint(x: 340, y: 300)], clouds: [], pet: pet), .right)
+        // A cloud about to land on the pet is said before anything else.
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 215, y: 400)], clouds: [CGPoint(x: 190, y: 250)], pet: pet), .danger)
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 215, y: 400)], clouds: [CGPoint(x: 190, y: 500)], pet: pet), .here,
+                       "A cloud behind the star can wait")
+        XCTAssertEqual(Guide.toward(stars: [CGPoint(x: 215, y: 400)], clouds: [CGPoint(x: 30, y: 250)], pet: pet), .here,
+                       "A cloud falling elsewhere is no danger")
+    }
+
+    func testByEarATapAnswersTheBeepInsteadOfMeetingIt() {
+        typealias Judgement = RhythmGame.Judgement
+        // By eye: on the beat, early or late.
+        XCTAssertEqual(Judgement.of(offset: -0.05, byEar: false), .perfect)
+        XCTAssertEqual(Judgement.of(offset: 0.15, byEar: false), .good)
+        XCTAssertEqual(Judgement.of(offset: 0.3, byEar: false), .miss)
+        XCTAssertNil(Judgement.of(offset: 0.4, byEar: false))
+        // By ear: nobody answers a beep before hearing it.
+        XCTAssertNil(Judgement.of(offset: -0.05, byEar: true))
+        XCTAssertEqual(Judgement.of(offset: 0.25, byEar: true), .perfect)
+        XCTAssertEqual(Judgement.of(offset: 0.4, byEar: true), .good)
+        XCTAssertEqual(Judgement.of(offset: 0.5, byEar: true), .miss)
+        XCTAssertNil(Judgement.of(offset: 0.7, byEar: true))
+        XCTAssertLessThan(CatchStarsGame.goal(level: 1, byEar: true), CatchStarsGame.goal(level: 1))
+    }
+
     func testHatchingStartsBabyLife() {
         let (engine, _) = Fixture.hatchedEngine()
         XCTAssertEqual(engine.state.stage, .baby)

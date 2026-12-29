@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Circles shrink towards a ring; tap as they meet it. Timing is judged
 /// against the clock, not the frame, so it is fair at any frame rate.
+///
+/// By ear there is no ring to watch: each beat beeps and the tap answers it.
 struct RhythmGame: View {
     let level: Int
     let finish: (Int, Bool) -> Void
@@ -26,11 +28,32 @@ struct RhythmGame: View {
     @State private var done = false
     @State private var reaction: Reaction?
     @State private var pausedAt: Date?
+    /// When each beat was heard, for a player answering the beeps.
+    @State private var heardAt: [Int: Date] = [:]
+
+    private var byEar: Bool { model.playsByEar }
+    /// How long a beat waits for its tap before it counts as missed.
+    private var patience: TimeInterval { byEar ? Self.answerTime : 0.2 }
+    private static let answerTime: TimeInterval = 0.6
 
     enum Judgement: Equatable {
         case perfect, good, miss
         var points: Int { self == .perfect ? 10 : self == .good ? 5 : 0 }
         var key: String { self == .perfect ? "rhythm.perfect" : self == .good ? "rhythm.good" : "rhythm.miss" }
+
+        /// A tap `offset` seconds away from its beat, or nil when it is too
+        /// far to belong to it. By eye the tap lands on the beat, early or
+        /// late. By ear it can only come after the beep, so what is judged
+        /// is how quickly it answers.
+        static func of(offset: TimeInterval, byEar: Bool) -> Judgement? {
+            if byEar {
+                guard offset >= 0, offset < RhythmGame.answerTime else { return nil }
+                return offset < 0.32 ? .perfect : offset < 0.45 ? .good : .miss
+            }
+            let distance = abs(offset)
+            guard distance < 0.35 else { return nil }
+            return distance < 0.08 ? .perfect : distance < 0.18 ? .good : .miss
+        }
     }
 
     var body: some View {
@@ -71,8 +94,16 @@ struct RhythmGame: View {
                 .frame(maxWidth: .infinity, alignment: height == .compact ? .trailing : .center)
             }
             .onChange(of: Int(elapsed * 20)) { _, _ in
-                if scenePhase == .active { expireMissed(elapsed: elapsed) }
+                guard scenePhase == .active else { return }
+                if byEar { soundBeats(elapsed: elapsed) }
+                expireMissed(elapsed: elapsed)
             }
+        }
+        .onAppear {
+            guard byEar else { return }
+            // Room for the instructions before the first beep.
+            start = Date().addingTimeInterval(7)
+            model.say(model.t("rhythm.byEar"))
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let pausedAt {
@@ -86,6 +117,8 @@ struct RhythmGame: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { tap() }
+        .accessibilityElement(children: byEar ? .ignore : .contain)
+        .accessibilityLabel(byEar ? model.t("a11y.playArea") : "")
         .accessibilityAddTraits(.allowsDirectInteraction)
     }
 
@@ -113,21 +146,40 @@ struct RhythmGame: View {
     }
 
     private func tap() {
-        let elapsed = Date().timeIntervalSince(start)
+        let now = Date()
+        let elapsed = now.timeIntervalSince(start)
         guard scenePhase == .active, elapsed > -0.3, !done else { return }
+        if byEar {
+            // Beats can beep faster than they are answered: oldest first.
+            guard let index = pattern.indices.first(where: { judged[$0] == nil && heardAt[$0] != nil }),
+                  let heard = heardAt[index],
+                  let judgement = Judgement.of(offset: now.timeIntervalSince(heard), byEar: true)
+            else {
+                model.audio.play(.miss, isGuide: true)
+                return
+            }
+            record(judgement, for: index)
+            return
+        }
         let candidates = pattern.indices.filter { judged[$0] == nil }
         guard let index = candidates.min(by: { abs(pattern[$0] - elapsed) < abs(pattern[$1] - elapsed) }) else { return }
-        let offset = abs(pattern[index] - elapsed)
-        guard offset < 0.35 else {
+        guard let judgement = Judgement.of(offset: elapsed - pattern[index], byEar: false) else {
             model.audio.play(.miss)
             return
         }
-        let judgement: Judgement = offset < 0.08 ? .perfect : offset < 0.18 ? .good : .miss
         record(judgement, for: index)
     }
 
+    private func soundBeats(elapsed: TimeInterval) {
+        for i in pattern.indices where heardAt[i] == nil && pattern[i] <= elapsed {
+            heardAt[i] = Date()
+            model.audio.play(.beat, isGuide: true)
+            model.haptics.play(.tap)
+        }
+    }
+
     private func expireMissed(elapsed: TimeInterval) {
-        for i in pattern.indices where judged[i] == nil && pattern[i] - elapsed < -0.2 {
+        for i in pattern.indices where judged[i] == nil && pattern[i] - elapsed < -patience {
             record(.miss, for: i)
         }
     }
@@ -140,7 +192,7 @@ struct RhythmGame: View {
             lastJudgement = judgement
             flash += 1
         }
-        model.audio.play(judgement == .miss ? .miss : .hit)
+        model.audio.play(judgement == .miss ? .miss : .hit, isGuide: byEar)
         model.haptics.play(judgement == .miss ? .warning : .tap)
         if judged.count == pattern.count, !done {
             done = true

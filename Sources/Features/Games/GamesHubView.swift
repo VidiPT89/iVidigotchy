@@ -13,8 +13,8 @@ enum MiniGame: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Timing a closing ring or catching what falls cannot be done by ear.
-    var needsSight: Bool { self == .rhythm || self == .catchStars }
+    /// With VoiceOver these two trade what is on screen for beeps.
+    var hasGuideSounds: Bool { self == .rhythm || self == .catchStars }
 
     /// Left or Right is pure luck, so it has nothing to make harder.
     var hasLevels: Bool { self != .leftRight }
@@ -50,7 +50,7 @@ struct GamesHubView: View {
                             if model.canPlay { playing = game } else { model.perform(.played(won: false)) }
                         } label: { card(for: game) }
                         .buttonStyle(PressableStyle(scale: 0.97))
-                        .accessibilityHint(Text(game.needsSight ? model.t("a11y.visualGame") : ""))
+                        .accessibilityHint(Text(game.hasGuideSounds && model.playsByEar ? model.t("a11y.byEar") : ""))
                     }
                 }
                 .padding(20)

@@ -4,7 +4,33 @@ import SwiftUI
 
 /// Stars fall, the pet catches them. Drag to move, or tilt the device.
 /// Rain clouds cost points. Thirty seconds on the clock.
+///
+/// By ear, a beep a few times a second says where the next star is.
 final class CatchStarsScene: SKScene {
+
+    /// Where the pet should go next, for a player who cannot see the sky.
+    enum Guide: Equatable {
+        case left, right
+        /// The star is coming straight down on the pet.
+        case here
+        /// A cloud will land on the pet first.
+        case danger
+
+        /// `stars` and `clouds` are what is still falling, anywhere above
+        /// the pet. The lowest star is the one to go for.
+        static func toward(stars: [CGPoint], clouds: [CGPoint], pet: CGPoint) -> Guide? {
+            guard let star = stars.filter({ $0.y > pet.y }).min(by: { $0.y < $1.y }) else { return nil }
+            if clouds.contains(where: { $0.y > pet.y && $0.y < star.y && abs($0.x - pet.x) < 55 }) { return .danger }
+            let gap = star.x - pet.x
+            if abs(gap) <= 32 { return .here }
+            return gap < 0 ? .left : .right
+        }
+    }
+
+    var onGuide: ((Guide) -> Void)?
+    /// Beeps towards the stars, and waits for the instructions to be read.
+    var guides = false
+    private var guideTimer: TimeInterval = 0
 
     var onScore: ((Int) -> Void)?
     var onTime: ((Int) -> Void)?
@@ -41,7 +67,7 @@ final class CatchStarsScene: SKScene {
             motion.accelerometerUpdateInterval = 1 / 60
             motion.startAccelerometerUpdates()
         }
-        run(.sequence([.wait(forDuration: 0.8), .run { [weak self] in self?.running = true }]))
+        run(.sequence([.wait(forDuration: guides ? 11 : 0.8), .run { [weak self] in self?.running = true }]))
     }
 
     override func willMove(from view: SKView) {
@@ -68,6 +94,7 @@ final class CatchStarsScene: SKScene {
         onTime = nil
         onFinish = nil
         onCatch = nil
+        onGuide = nil
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -93,6 +120,17 @@ final class CatchStarsScene: SKScene {
             spawnTimer = 0.35 + remaining / 30 * 0.45
         }
         checkCatches()
+        if guides { guide(dt: dt) }
+    }
+
+    private func guide(dt: TimeInterval) {
+        guideTimer -= dt
+        guard guideTimer <= 0 else { return }
+        guideTimer = 0.24
+        let falling = children.filter { $0 !== pet && $0.name != nil }
+        let stars = falling.filter { $0.name != "cloud" }.map(\.position)
+        let clouds = falling.filter { $0.name == "cloud" }.map(\.position)
+        if let guide = Guide.toward(stars: stars, clouds: clouds, pet: pet.position) { onGuide?(guide) }
     }
 
     private func movePet(dt: TimeInterval) {
@@ -199,8 +237,9 @@ struct CatchStarsGame: View {
     @State private var time = 30
 
     /// A pet left standing in the middle catches about a dozen on its own.
-    static func goal(level: Int) -> Int { 18 + 2 * level }
-    private var goal: Int { Self.goal(level: level) }
+    /// Following beeps is slower than following the eye, so less is asked.
+    static func goal(level: Int, byEar: Bool = false) -> Int { (byEar ? 12 : 18) + 2 * level }
+    private var goal: Int { Self.goal(level: level, byEar: model.playsByEar) }
 
     var body: some View {
         GeometryReader { geo in
@@ -209,6 +248,9 @@ struct CatchStarsGame: View {
                 if let scene {
                     SpriteView(scene: scene, options: [.allowsTransparency])
                         .ignoresSafeArea()
+                        .accessibilityElement()
+                        .accessibilityLabel(model.t("a11y.playArea"))
+                        .accessibilityAddTraits(.allowsDirectInteraction)
                 }
                 VStack(spacing: 8) {
                     HStack(spacing: 14) {
@@ -223,6 +265,7 @@ struct CatchStarsGame: View {
                 }
                 .padding(.top, 76)
                 .allowsHitTesting(false)
+                .accessibilityHidden(model.playsByEar)
             }
             .onAppear { makeScene(size: geo.size) }
             .onDisappear { scene?.stop(); scene = nil }
@@ -255,10 +298,22 @@ struct CatchStarsGame: View {
         scene.onScore = { value in score = value }
         scene.onTime = { value in time = value }
         scene.onCatch = { good in
-            model.audio.play(good ? .star : .miss)
+            model.audio.play(good ? .star : .miss, isGuide: model.playsByEar)
             model.haptics.play(good ? .tap : .warning)
         }
         scene.onFinish = { value in finish(value, value >= goal) }
+        if model.playsByEar {
+            scene.guides = true
+            scene.onGuide = { guide in
+                switch guide {
+                case .left: model.audio.play(.guideLeft, pan: -1, isGuide: true)
+                case .right: model.audio.play(.guideRight, pan: 1, isGuide: true)
+                case .here: model.audio.play(.guideHere, isGuide: true)
+                case .danger: model.audio.play(.guideDanger, isGuide: true)
+                }
+            }
+            model.say(model.t("stars.byEar"))
+        }
         self.scene = scene
     }
 }

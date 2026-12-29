@@ -5,6 +5,8 @@ enum Sound: CaseIterable {
     case tap, chomp, chirp, sad, bubble, sweep, medicine, lights, scold, refuse
     case coin, win, lose, crack, hatch, evolve, star, hit, miss, farewell, achievement, cuddle
     case padC, padE, padG, padHigh
+    /// Guides for playing by ear.
+    case beat, guideLeft, guideRight, guideHere, guideDanger
 }
 
 /// A tiny synthesiser. Every sound is generated into a PCM buffer on first
@@ -33,9 +35,11 @@ final class AudioEngine {
         core.run { $0.setMusic(enabled) }
     }
 
-    func play(_ sound: Sound) {
-        guard isSoundEnabled else { return }
-        core.run { $0.play(sound) }
+    /// `pan` runs from -1 (left) to 1 (right). A guide is the game itself
+    /// for someone who cannot see it, so it plays even with sounds off.
+    func play(_ sound: Sound, pan: Float = 0, isGuide: Bool = false) {
+        guard isSoundEnabled || isGuide else { return }
+        core.run { $0.play(sound, pan: pan) }
     }
 }
 
@@ -135,7 +139,7 @@ private final class AudioCore: @unchecked Sendable {
         musicPlayer.play()
     }
 
-    func play(_ sound: Sound) {
+    func play(_ sound: Sound, pan: Float) {
         guard isRunning, engine?.isRunning == true, let buffer = buffers[sound] else { return }
         let now = CACurrentMediaTime()
         if let last = lastPlayed[sound], now - last < 0.05 { return }
@@ -143,6 +147,7 @@ private final class AudioCore: @unchecked Sendable {
         let node = voices[nextVoice]
         nextVoice = (nextVoice + 1) % voices.count
         node.volume = Recipe.for(sound).gain
+        node.pan = pan
         node.scheduleBuffer(buffer, at: nil, options: [.interrupts])
         if !node.isPlaying { node.play() }
     }
@@ -268,6 +273,11 @@ private final class AudioCore: @unchecked Sendable {
             case .padE: return Recipe(wave: .triangle, notes: [659.25], noteLength: 0.32, decay: 5, gain: 0.55)
             case .padG: return Recipe(wave: .triangle, notes: [783.99], noteLength: 0.32, decay: 5, gain: 0.55)
             case .padHigh: return Recipe(wave: .triangle, notes: [1046.5], noteLength: 0.32, decay: 5, gain: 0.5)
+            case .beat: return Recipe(wave: .square, notes: [660], noteLength: 0.07, decay: 14, gain: 0.5)
+            case .guideLeft: return Recipe(wave: .triangle, notes: [330], noteLength: 0.09, decay: 12, gain: 0.6)
+            case .guideRight: return Recipe(wave: .triangle, notes: [990], noteLength: 0.09, decay: 12, gain: 0.5)
+            case .guideHere: return Recipe(wave: .triangle, notes: [1319, 1319], noteLength: 0.05, decay: 22, gain: 0.5, tail: 0.05)
+            case .guideDanger: return Recipe(wave: .square, notes: [110], bend: 0.9, noteLength: 0.14, decay: 6, noise: 0.3, gain: 0.5)
             }
         }
     }
