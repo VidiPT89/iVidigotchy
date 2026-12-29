@@ -55,6 +55,9 @@ struct SettingsView: View {
                                         .buttonStyle(.pressable)
                                         .padding(.vertical, 4)
                                 }
+                                Divider()
+                                toggle("settings.retroSound", isOn: $model.preferences.retroReminderSound)
+                                hint("settings.retroSoundHint")
                             }
                         }
 
@@ -149,6 +152,7 @@ struct SettingsView: View {
                 .font(.rounded(13, .bold))
                 .textCase(.uppercase)
                 .foregroundStyle(palette.textDim)
+                .accessibilityAddTraits(.isHeader)
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(padding: 14)
@@ -169,6 +173,7 @@ struct SettingsView: View {
     private func hourPicker(_ key: String, hours: [Int], value: WritableKeyPath<Routine, Int>) -> some View {
         HStack {
             Text(model.t(key)).font(.rounded(16, .semibold)).foregroundStyle(palette.text)
+                .accessibilityHidden(true)
             Spacer()
             Picker(model.t(key), selection: routine(value)) {
                 ForEach(hours, id: \.self) { Text(String(format: "%02d:00", $0)).tag($0) }

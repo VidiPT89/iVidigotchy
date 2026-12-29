@@ -106,7 +106,7 @@ struct AlbumView: View {
                     Text(model.t("farewell.lived", model.duration(entry.age)))
                         .font(.rounded(12, .medium)).foregroundStyle(palette.textDim)
                     Text(model.t("album.reason.\(entry.reason.rawValue)"))
-                        .font(.rounded(11, .medium)).foregroundStyle(palette.textFaint)
+                        .font(.rounded(11, .medium)).foregroundStyle(palette.textDim)
                 }
                 .frame(maxWidth: .infinity)
                 .card(padding: 12)

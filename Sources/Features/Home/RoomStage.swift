@@ -73,7 +73,7 @@ struct RoomStage: View {
                     if spot == .bed {
                         Duvet(top: petFrame.minY + petSize * (0.9 - look.scale * 0.45))
                     } else if spot == .tub {
-                        TubFront(foam: true)
+                        TubFront()
                     }
                 }
                 .brightness(pet.lightsOn ? 0 : -0.3)

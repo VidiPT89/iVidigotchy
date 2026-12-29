@@ -114,6 +114,7 @@ extension View {
 struct CoinPill: View {
     let coins: Int
     @Environment(\.palette) private var palette
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: 6) {
@@ -134,6 +135,9 @@ struct CoinPill: View {
         .background(.ultraThinMaterial, in: Capsule())
         .overlay(Capsule().stroke(palette.stroke))
         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: coins)
+        // Read as one thing: the cent sign alone says nothing.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(model.t("a11y.coins", coins)))
     }
 }
 
@@ -242,6 +246,8 @@ struct PillPicker<Value: Hashable>: View {
                         .foregroundStyle(selected ? .white : palette.textDim)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
+                        // Without this only the letters answer the finger.
+                        .contentShape(Capsule())
                         .background {
                             if selected {
                                 Capsule().fill(palette.warmGradient)
@@ -268,6 +274,7 @@ struct ToastView: View {
         HStack(spacing: 10) {
             Image(systemName: toast.symbol)
                 .foregroundStyle(toast.isWarning ? palette.danger : palette.primary)
+                .accessibilityHidden(true)
             Text(toast.text)
                 .font(.rounded(15, .semibold))
                 .foregroundStyle(palette.text)

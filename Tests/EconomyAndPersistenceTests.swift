@@ -83,6 +83,18 @@ final class EconomyAndPersistenceTests: XCTestCase {
         XCTAssertEqual(prefs.language, .en)
         XCTAssertEqual(prefs.theme, .system)
         XCTAssertTrue(prefs.soundEnabled)
+        XCTAssertTrue(prefs.retroReminderSound, "The chirp is on for people updating from before it existed")
+    }
+
+    func testReminderSoundChoiceIsKeptAndTheFileShips() {
+        let store = SharedStore(defaults: defaults)
+        var prefs = Preferences()
+        prefs.retroReminderSound = false
+        store.save(prefs)
+        XCTAssertFalse(SharedStore(defaults: defaults).loadPreferences().retroReminderSound)
+        let name = NotificationScheduler.soundFile as NSString
+        XCTAssertNotNil(Bundle.main.url(forResource: name.deletingPathExtension, withExtension: name.pathExtension),
+                        "A missing file would fall back to the system sound without a word")
     }
 
     func testGameSaveRoundTrip() {

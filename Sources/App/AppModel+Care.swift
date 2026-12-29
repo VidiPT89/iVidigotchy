@@ -201,15 +201,26 @@ extension AppModel {
         settle()
         let coins = Household.reward(forScore: score, won: won, level: save.level(of: game.rawValue))
         var result = CareResult(outcome: .refused(.notHatched))
+        var earned = false
         mutate { save in
             result = save.perform(.played(won: won), speed: preferences.speed, clock: clock)
-            guard result.outcome.succeeded else { return }
+            // A pet that nodded off at bedtime in the middle of the round
+            // still played it: the coins and the record stand.
+            if case .refused(.asleep) = result.outcome {
+                earned = true
+                // The sleeping pet took no part, but the game counts.
+                save.stats.gamesPlayed += 1
+                if won { save.stats.gamesWon += 1 }
+            } else {
+                earned = result.outcome.succeeded
+            }
+            guard earned else { return }
             save.household.coins += coins
             save.stats.coinsEarned += coins
             newRecord = save.noteScore(score, game: game.rawValue)
             if won { save.noteWin(game: game.rawValue) }
         }
-        guard result.outcome.succeeded else { return 0 }
+        guard earned else { return 0 }
         celebrate(result.daily)
         audio.play(won ? .win : .lose)
         haptics.play(won ? .success : .soft)

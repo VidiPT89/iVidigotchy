@@ -26,6 +26,8 @@ struct Preferences: Codable, Equatable {
     var musicEnabled = true
     var hapticsEnabled = true
     var notificationsEnabled = true
+    /// Reminders chirp like a pocket game instead of the system sound.
+    var retroReminderSound = true
     var demoMode = false
     var iCloudSync = true
     /// The app version that last asked for a review, so each asks once.
@@ -42,6 +44,7 @@ struct Preferences: Codable, Equatable {
         musicEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicEnabled) ?? true
         hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
         notificationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
+        retroReminderSound = try c.decodeIfPresent(Bool.self, forKey: .retroReminderSound) ?? true
         demoMode = try c.decodeIfPresent(Bool.self, forKey: .demoMode) ?? false
         iCloudSync = try c.decodeIfPresent(Bool.self, forKey: .iCloudSync) ?? true
         reviewedVersion = try c.decodeIfPresent(String.self, forKey: .reviewedVersion) ?? ""

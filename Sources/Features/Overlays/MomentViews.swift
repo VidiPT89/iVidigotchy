@@ -77,6 +77,8 @@ struct EvolutionView: View {
         }
         .environment(\.colorScheme, .dark)
         .onAppear(perform: run)
+        // Keeps VoiceOver on this moment, not on the room behind it.
+        .accessibilityAddTraits(.isModal)
     }
 
     private var previousStage: LifeStage {
@@ -118,6 +120,7 @@ struct EvolutionView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 model.audio.play(.win)
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) { phase = 2 }
+                model.say(model.t("evolution.became", model.pet.name, revealName))
             }
         }
     }
@@ -194,7 +197,9 @@ struct FarewellView: View {
             .padding(compact ? 12 : 28)
         }
         .environment(\.colorScheme, .dark)
+        .accessibilityAddTraits(.isModal)
         .onAppear {
+            model.say(model.t("farewell.title", model.pet.name))
             guard !reduceMotion else { return }
             withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) { rise = true }
         }
@@ -252,6 +257,8 @@ struct AwaySummaryView: View {
                             }
                             .font(.rounded(15, .medium))
                             .monospacedDigit()
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text(model.t("a11y.change", model.t("need.\(kind.rawValue)"), before, after)))
                         }
                     }
                     .card()

@@ -222,7 +222,7 @@ final class AppModelTests: XCTestCase {
         synced.activeGameID = round
         synced.evolvedTo = .child
         var remote = synced.save
-        remote.pet.lastUpdate = clock.now.addingTimeInterval(60)
+        remote.modifiedAt = clock.now.addingTimeInterval(60)
         synced.adopt(remote)
         XCTAssertEqual(synced.pet.id, remote.pet.id)
         XCTAssertNil(synced.activeGameID)
@@ -237,6 +237,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.pet.lastUpdate, old.pet.lastUpdate)
         XCTAssertTrue(old.shouldAdopt(model.save))
         XCTAssertFalse(model.save.shouldAdopt(old))
+    }
+
+    func testARoundFinishedAfterBedtimeStillPays() {
+        let round = UUID()
+        model.activeGameID = round
+        let coins = model.household.coins
+        // Bedtime arrives while the round is still being played.
+        clock.advance(by: 11 * 3600)
+        model.tick()
+        XCTAssertTrue(model.pet.isAsleep)
+        model.activeGameID = round
+        let paid = model.finishGame(id: round, game: .sequence, score: 60, won: true)
+        XCTAssertGreaterThan(paid, 0, "The round was played; falling asleep meanwhile must not void it")
+        XCTAssertEqual(model.household.coins, coins + paid)
+        XCTAssertEqual(model.save.bestScores[MiniGame.sequence.rawValue], 60)
+        XCTAssertEqual(model.stats.gamesPlayed, 1, "Counted like any other round")
+        XCTAssertEqual(model.stats.gamesWon, 1)
     }
 
     func testFarewellInvalidatesPendingGame() {

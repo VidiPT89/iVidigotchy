@@ -7,6 +7,9 @@
 final class NotificationScheduler {
 
     var localize: (String) -> String = { $0 }
+    /// The app's own chirp, or the sound the person chose for the system.
+    var retroSound = true
+    nonisolated static let soundFile = "Reminder.wav"
     private let center = UNUserNotificationCenter.current()
     private static let prefix = "ividigotchy.need."
 
@@ -47,7 +50,7 @@ final class NotificationScheduler {
             let key = "notif.\(item.alert.rawValue)"
             content.title = String(format: localize(key), petName)
             content.body = String(format: localize("\(key).body"), petName)
-            content.sound = .default
+            content.sound = retroSound ? UNNotificationSound(named: UNNotificationSoundName(Self.soundFile)) : .default
             content.categoryIdentifier = Self.prefix + item.alert.rawValue
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: item.date.timeIntervalSince(now), repeats: false)
             center.add(UNNotificationRequest(identifier: Self.prefix + item.alert.rawValue,

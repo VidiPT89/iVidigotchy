@@ -215,13 +215,10 @@ struct RoomFurniture: View {
 
 /// The front of the bathtub with a crown of foam, drawn over a bathing pet.
 struct TubFront: View {
-    let foam: Bool
-
     var body: some View {
         Canvas { ctx, size in
             let tub = RoomFurniture.tubRect(in: size)
             Self.drawFront(&ctx, tub: tub)
-            guard foam else { return }
             // Foam along the water line.
             var rng = SplitMix64(seed: 11)
             for i in 0..<16 {

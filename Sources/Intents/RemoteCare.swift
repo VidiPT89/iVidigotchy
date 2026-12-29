@@ -30,6 +30,7 @@ enum RemoteCare {
             let preferences = store.loadPreferences()
             let scheduler = NotificationScheduler()
             scheduler.localize = { Strings.t($0, preferences.language) }
+            scheduler.retroSound = preferences.retroReminderSound
             if preferences.notificationsEnabled {
                 scheduler.reschedule(for: save.pet, speed: preferences.speed, now: Date())
             }

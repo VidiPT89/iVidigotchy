@@ -318,6 +318,70 @@ final class RemoteCareTests: XCTestCase {
         XCTAssertFalse(tablet.shouldAdopt(stale))
     }
 
+    func testOpeningAnIdleDeviceNeverBeatsRealProgress() {
+        model.perform(.caress)
+        var phone = model.save
+        phone.household.coins = 900
+        phone.modifiedAt = clock.now.addingTimeInterval(3600)
+        // Two hours later the tablet is opened and nothing is done on it.
+        clock.advance(by: 2 * 3600)
+        model.tick()
+        XCTAssertGreaterThan(model.pet.lastUpdate, phone.modifiedAt!)
+        XCTAssertTrue(model.save.shouldAdopt(phone), "Only what the player did counts, not the clock ticking")
+        XCTAssertFalse(phone.shouldAdopt(model.save))
+    }
+
+    /// A model that listens to iCloud saves, fed by hand.
+    private func syncedModel() -> AppModel {
+        var preferences = store.loadPreferences()
+        preferences.iCloudSync = true
+        store.save(preferences)
+        let synced = AppModel(store: store, clock: clock)
+        synced.attach(container.mainContext)
+        return synced
+    }
+
+    func testAnOlderCloudSaveDoesNotUndoCareFromTheWidget() {
+        let synced = syncedModel()
+        synced.mutate { $0.pet.needs.hunger = 20 }
+        var remote = synced.save
+        remote.household.coins += 1
+        clock.advance(by: 60)
+        RemoteCare.perform(.feed, store: store, clock: clock)
+        // The cloud speaks before the app has looked at what the widget did.
+        synced.adopt(remote)
+        XCTAssertEqual(store.loadSave()?.stats.meals, 1)
+        XCTAssertEqual(synced.stats.meals, 1)
+    }
+
+    func testAResetOnAnotherDeviceClearsTheAlbumAndJournalHere() throws {
+        let synced = syncedModel()
+        var past = PetState(now: clock.now)
+        past.name = "Mochi"
+        past.stage = .senior
+        past.farewell = .oldAge
+        container.mainContext.insert(AlbumEntry(pet: past, endedAt: clock.now))
+        container.mainContext.insert(JournalEntry(date: clock.now, petID: past.id, key: "event.hatched",
+                                                  arguments: ["Mochi"], symbol: "sparkles"))
+        clock.advance(by: 60)
+        var remote = GameSave(now: clock.now)
+        remote.resetAt = clock.now
+        // A life that ended here after that reset, while this device was offline.
+        var later = past
+        later.id = UUID()
+        later.name = "Novo"
+        container.mainContext.insert(AlbumEntry(pet: later, endedAt: clock.now.addingTimeInterval(3600)))
+        try container.mainContext.save()
+        synced.adopt(remote)
+        XCTAssertEqual(try container.mainContext.fetch(FetchDescriptor<AlbumEntry>()).map(\.name), ["Novo"])
+        try container.mainContext.delete(model: AlbumEntry.self)
+        XCTAssertEqual(synced.pet.stage, .egg, "The fresh egg took over")
+        XCTAssertTrue(try container.mainContext.fetch(FetchDescriptor<AlbumEntry>()).isEmpty)
+        XCTAssertTrue(try journalKeys().isEmpty)
+        XCTAssertFalse(synced.save.family.contains { $0.name == "Mochi" },
+                       "Or the old family would travel back to the device that erased it")
+    }
+
     func testPlayingInTheAppAfterAWidgetTapCountsAsProgress() {
         clock.advance(by: 3600)
         RemoteCare.perform(.feed, store: store, clock: clock)

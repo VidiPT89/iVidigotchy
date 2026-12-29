@@ -204,8 +204,11 @@ struct GameSave: Codable, Equatable {
     /// was before that, which is what counts when devices are compared.
     var syncedRevision: Date?
 
-    /// How recent the player's progress is.
-    var revision: Date { syncedRevision ?? max(pet.lastUpdate, modifiedAt ?? .distantPast) }
+    /// How recent the player's progress is. The simulation clock moves on
+    /// its own every second, so it only counts before the first action:
+    /// otherwise a device left untouched for a day would pass for the newest
+    /// just by being opened.
+    var revision: Date { syncedRevision ?? modifiedAt ?? pet.lastUpdate }
 
     init(now: Date) {
         pet = PetState(now: now, seed: UInt64(now.timeIntervalSince1970))

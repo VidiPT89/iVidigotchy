@@ -178,8 +178,8 @@ final class AppModel {
 
     // MARK: Simulation
 
-    func makeEngine(speed: Double? = nil) -> PetEngine {
-        PetEngine(state: save.pet, speed: speed ?? preferences.speed, clock: clock)
+    func makeEngine() -> PetEngine {
+        PetEngine(state: save.pet, speed: preferences.speed, clock: clock)
     }
 
     /// Brings the pet up to now and plays whatever happened on the way, so
@@ -279,11 +279,16 @@ final class AppModel {
                 WidgetCenter.shared.reloadAllTimelines()
             case .pooped:
                 audio.play(.bubble)
+                say(t("a11y.pooped", pet.name))
+            case .fellAsleep:
+                say(t("a11y.fellAsleep", pet.name))
             case .wokeUp:
                 audio.play(.chirp)
+                say(t("a11y.wokeUp", pet.name))
             case .gotSick:
                 audio.play(.sad)
                 haptics.play(.warning)
+                say(t("event.gotSick", pet.name))
             case .tantrumStarted:
                 show(Toast(text: t("toast.tantrum", pet.name), symbol: "exclamationmark.bubble.fill", isWarning: true))
                 audio.play(.refuse)
@@ -365,6 +370,9 @@ final class AppModel {
     /// Takes over a newer save from another device.
     func adopt(_ remote: GameSave) {
         guard preferences.iCloudSync else { return }
+        // Care given from the widget while the app slept is on disk only;
+        // writing the copy in memory over it would undo that care.
+        reloadRemoteCare()
         guard save.shouldAdopt(remote) else {
             // This pet stays, but the other device's memories are welcome.
             save.mergeMemories(from: remote)
@@ -374,6 +382,9 @@ final class AppModel {
         }
         clearMoments()
         let local = save
+        // Everything was erased on the other device: the album and journal
+        // kept here go too, or they would bring the old family back.
+        if let erased = remote.resetAt, erased > (local.resetAt ?? .distantPast) { forgetMemories(before: erased) }
         save = remote
         save.pending = []
         save.syncedRevision = nil
@@ -387,6 +398,15 @@ final class AppModel {
 
     func persist() {
         store.save(save)
+    }
+
+    /// Erases the album and the journal, or only what is older than a
+    /// reset made elsewhere: a life that ended here after it is kept.
+    private func forgetMemories(before limit: Date = .distantFuture) {
+        guard let context else { return }
+        try? context.delete(model: JournalEntry.self, where: #Predicate { $0.date <= limit })
+        try? context.delete(model: AlbumEntry.self, where: #Predicate { $0.endedAt <= limit })
+        try? context.save()
     }
 
     private func preferencesChanged(from old: Preferences) {
@@ -428,6 +448,7 @@ final class AppModel {
             notifications.cancelAll()
             return
         }
+        notifications.retroSound = preferences.retroReminderSound
         notifications.reschedule(for: pet, speed: preferences.speed, now: clock.now)
     }
 
@@ -438,10 +459,15 @@ final class AppModel {
         if self.toast == nil { show(toast) } else { queuedToasts.append(toast) }
     }
 
+    /// Says out loud what sighted players get from a sound or a picture.
+    func say(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
+    }
+
     func show(_ toast: Toast) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { self.toast = toast }
         // It fades in a moment, so VoiceOver has to say it out loud.
-        AccessibilityNotification.Announcement(toast.text).post()
+        say(toast.text)
         let id = toast.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in
             guard self?.toast?.id == id else { return }
@@ -486,11 +512,7 @@ final class AppModel {
 
     func resetEverything() {
         clearMoments()
-        if let context {
-            try? context.delete(model: JournalEntry.self)
-            try? context.delete(model: AlbumEntry.self)
-            try? context.save()
-        }
+        forgetMemories()
         let routine = pet.routine
         save = GameSave(now: clock.now)
         save.pet.routine = routine

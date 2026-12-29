@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 /// The main screen. On iPhone in portrait it stacks needs, room and actions;
@@ -145,6 +144,9 @@ struct HomeView: View {
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
         .background(highlight ? AnyShapeStyle(palette.warmGradient) : AnyShapeStyle(palette.primary.opacity(0.14)), in: Capsule())
+        // The symbol is decoration; without this VoiceOver reads its name.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(text))
     }
 
     /// Swiping is quicker, but the label also works as a map of the house,
@@ -315,5 +317,7 @@ struct ActionBar: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(model.t(key)))
+        // The red dot, in words.
+        .accessibilityValue(Text(badge ? model.t("a11y.attention") : ""))
     }
 }

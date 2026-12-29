@@ -22,6 +22,7 @@
 - ✅ Five furnished rooms to swipe through or pick from a menu: living room, kitchen, bedroom, bathroom and garden
 - ✅ Dynamic day and night cycle, weather ambience, and hats, wallpapers and room decorations bought with coins, with hats tried on in the shop
 - ✅ Local notifications when the pet needs you, quiet at night, with a last call before it is too late and buttons to answer them without opening the app
+- ✅ Optional retro reminder sound: three synthesized beeps instead of the system sound
 - ✅ iCloud sync: the same pet and family album on your iPhone and iPad
 - ✅ Rename your pet any time from its status card
 - ✅ Interactive Home Screen widget: see its needs and feed, clean or cure it without opening the app, plus Lock Screen widgets for the most urgent need
@@ -35,7 +36,7 @@
 - ✅ Dark mode, Light mode and System mode
 - ✅ Colour identity taken from [ividi.dev](https://ividi.dev/): burnt orange, amber and near-black
 - ✅ Life journal organised by pet, family album of past pets, lifetime stats and achievements
-- ✅ Accessibility: VoiceOver labels, Dynamic Type and Reduce Motion support
+- ✅ Accessibility: VoiceOver labels in the app and in every widget (each meter says what it measures and how full it is), Dynamic Type and Reduce Motion support
 
 ## 🛠️ Tech Stack
 
@@ -100,6 +101,8 @@ Language, appearance, notifications, sound, music and haptics are all adjustable
 xcodebuild -project iVidigotchy.xcodeproj -scheme iVidigotchy \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 ```
+
+The same command also runs the interface tests, which read the screens the way VoiceOver does: every meter must say what it measures, and Apple's accessibility audit must find no element without a description and no button that only answers on its letters.
 
 The suite covers simulation, routine, daily goals, family, widget, reminder and Siri care, life cycle, economy, save compatibility, cloud merge rules, localisation and app actions, including stale mini-game callbacks, explicit cloud resets, changes between simulation ticks, literal journal names, bounded needs and offline farewells.
 

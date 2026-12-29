@@ -18,7 +18,9 @@ final class Haptics {
         guard supportsHaptics, engine == nil else { return }
         engine = try? CHHapticEngine()
         // iOS stops the engine whenever the app loses the foreground.
-        engine?.resetHandler = { [weak self] in
+        // Core Haptics calls back on its own queue, so the closure itself
+        // must not belong to the main actor; only the restart does.
+        engine?.resetHandler = { @Sendable [weak self] in
             Task { @MainActor [weak self] in try? self?.engine?.start() }
         }
         try? engine?.start()

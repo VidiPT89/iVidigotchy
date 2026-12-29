@@ -79,7 +79,9 @@ struct StatsView: View {
                 }
                 .opacity(done ? 1 : 0.7)
                 .card(padding: 12)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(model.t("ach.\(achievement.rawValue)") + ". " + model.t("ach.\(achievement.rawValue).desc")))
+                .accessibilityValue(Text(model.t(done ? "a11y.unlocked" : "a11y.locked")))
             }
         }
     }

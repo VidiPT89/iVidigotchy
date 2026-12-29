@@ -66,6 +66,8 @@ struct SequenceGame: View {
             // replay the whole pattern instead of skipping unseen steps.
             do {
                 lit = nil
+                // By name too: the tones alone are hard to tell apart at first.
+                model.say(sequence.map { model.t("seq.pad.\($0)") }.joined(separator: ", "))
                 try await Task.sleep(for: .seconds(0.8))
                 for pad in sequence {
                     try Task.checkCancellation()
@@ -74,6 +76,7 @@ struct SequenceGame: View {
                     try await Task.sleep(for: .seconds(0.6 - 0.04 * Double(level - 1)))
                 }
                 watching = false
+                model.say(model.t("seq.repeat"))
             } catch { lit = nil }
         }
     }

@@ -22,6 +22,8 @@ extension AppModel {
         if let lang = args.string(forKey: "qaLang").flatMap(AppLanguage.init(rawValue:)) { preferences.language = lang }
         if let theme = args.string(forKey: "qaTheme").flatMap(AppTheme.init(rawValue:)) { preferences.theme = theme }
         guard let stage = args.string(forKey: "qaStage").flatMap(LifeStage.init(rawValue:)) else { return }
+        // A made-up pet must never travel to the other devices.
+        preferences.iCloudSync = false
 
         mutate { save in
             var pet = PetState(now: now)

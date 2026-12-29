@@ -35,6 +35,20 @@
                ReferencedContainer = "container:iVidigotchy.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5F95BEE25E3CF16B29D16E5B"
+               BuildableName = "iVidigotchyUITests.xctest"
+               BlueprintName = "iVidigotchyUITests"
+               ReferencedContainer = "container:iVidigotchy.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -61,6 +75,17 @@
                BlueprintIdentifier = "C0099DB3228AE6E38ADB6777"
                BuildableName = "iVidigotchyTests.xctest"
                BlueprintName = "iVidigotchyTests"
+               ReferencedContainer = "container:iVidigotchy.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5F95BEE25E3CF16B29D16E5B"
+               BuildableName = "iVidigotchyUITests.xctest"
+               BlueprintName = "iVidigotchyUITests"
                ReferencedContainer = "container:iVidigotchy.xcodeproj">
             </BuildableReference>
          </TestableReference>

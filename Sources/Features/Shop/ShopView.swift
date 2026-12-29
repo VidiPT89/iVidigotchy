@@ -121,6 +121,8 @@ private struct ItemCard: View {
             }
             .buttonStyle(.pressable)
             .disabled(item.category == .decor)
+            // "Wear" alone does not say what.
+            .accessibilityLabel(Text(label(active: active) + ": " + model.t("item.\(item.id)")))
         }
     }
 

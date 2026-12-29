@@ -97,6 +97,7 @@ struct PetWidgetView: View {
                 }
             } else if family == .accessoryCircular {
                 Image(systemName: "oval.portrait.fill").font(.title2)
+                    .accessibilityLabel(Text(emptyText))
             } else if family == .accessoryRectangular || family == .accessoryInline {
                 Text(emptyText)
             } else {
@@ -113,6 +114,21 @@ struct PetWidgetView: View {
     }
 
     private func t(_ key: String) -> String { Strings.t(key, entry.language) }
+
+    // MARK: VoiceOver
+
+    /// A meter is only a coloured bar, so VoiceOver is told what it measures
+    /// and how full it is.
+    private func needText(_ kind: NeedKind, _ pet: PetState) -> Text {
+        Text(String(format: t("a11y.need"), t("need.\(kind.rawValue)"), Int(pet.needs[kind])))
+    }
+
+    /// The pet in words: its name, its mood and whether it is calling.
+    private func petText(_ pet: PetState) -> Text {
+        var parts = [pet.name, t("mood.\(pet.mood.rawValue)")]
+        if pet.needsAttention { parts.append(t("a11y.attention")) }
+        return Text(parts.joined(separator: ", "))
+    }
 
     /// Flattened to one colour the pet would be a blob with no face, so there
     /// it goes in as a picture, which is allowed to keep its colours.
@@ -141,6 +157,7 @@ struct PetWidgetView: View {
     private func small(_ pet: PetState) -> some View {
         VStack(spacing: 4) {
             petCanvas(pet)
+                .accessibilityHidden(true)
                 .overlay(alignment: .topTrailing) {
                     if let care = QuickCare.suggestions(for: pet).first { careButton(care).frame(width: 36) }
                 }
@@ -151,9 +168,14 @@ struct PetWidgetView: View {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(palette.danger).font(.system(size: 12))
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(petText(pet))
+            .accessibilitySortPriority(1)
             HStack(spacing: 5) {
                 ForEach([NeedKind.hunger, .happiness, .energy, .hygiene], id: \.self) { kind in
                     miniBar(pet.needs[kind])
+                        .accessibilityElement()
+                        .accessibilityLabel(needText(kind, pet))
                 }
             }
         }
@@ -168,6 +190,8 @@ struct PetWidgetView: View {
                     .foregroundStyle(palette.primary)
             }
             .frame(maxWidth: 130)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(petText(pet))
             let suggestions = QuickCare.suggestions(for: pet).prefix(3)
             VStack(spacing: suggestions.isEmpty ? 7 : 4) {
                 ForEach([NeedKind.hunger, .happiness, .energy, .hygiene, .health], id: \.self) { kind in
@@ -184,6 +208,8 @@ struct PetWidgetView: View {
                             .minimumScaleFactor(0.7)
                         miniBar(pet.needs[kind])
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(needText(kind, pet))
                 }
                 if !suggestions.isEmpty {
                     HStack(spacing: 8) {
@@ -231,7 +257,7 @@ struct PetWidgetView: View {
         }
         .gaugeStyle(.accessoryCircular)
         .widgetAccentable()
-        .accessibilityLabel(Text(String(format: t("a11y.need"), t("need.\(kind.rawValue)"), Int(pet.needs[kind]))))
+        .accessibilityLabel(needText(kind, pet))
     }
 
     /// Name, mood and the need that wants attention first.
@@ -250,11 +276,15 @@ struct PetWidgetView: View {
             .gaugeStyle(.accessoryLinearCapacity)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(petText(pet))
+        .accessibilityValue(needText(kind, pet))
     }
 
     private func inline(_ pet: PetState) -> some View {
         Label("\(pet.name) · \(t("mood.\(pet.mood.rawValue)"))",
               systemImage: pet.needsAttention ? "exclamationmark.circle.fill" : "pawprint.fill")
+            .accessibilityLabel(petText(pet))
     }
 
     private var emptyText: String {

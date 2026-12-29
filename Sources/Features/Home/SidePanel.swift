@@ -33,6 +33,7 @@ struct SidePanel: View {
                     ForEach(Array(recent)) { entry in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: entry.symbol).foregroundStyle(palette.primary).frame(width: 20)
+                                .accessibilityHidden(true)
                             Text(model.journalText(entry))
                                 .font(.rounded(13, .medium))
                                 .foregroundStyle(palette.text)
@@ -122,6 +123,7 @@ struct StatusDetails: View {
     private func row(_ key: String, _ value: String, _ symbol: String) -> some View {
         HStack {
             Image(systemName: symbol).foregroundStyle(palette.primary).frame(width: 22)
+                .accessibilityHidden(true)
             Text(model.t(key)).font(.rounded(14, .medium)).foregroundStyle(palette.textDim)
             Spacer()
             Text(value).font(.rounded(15, .bold)).foregroundStyle(palette.text)

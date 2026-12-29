@@ -13,6 +13,9 @@ enum MiniGame: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Timing a closing ring or catching what falls cannot be done by ear.
+    var needsSight: Bool { self == .rhythm || self == .catchStars }
+
     /// Left or Right is pure luck, so it has nothing to make harder.
     var hasLevels: Bool { self != .leftRight }
 
@@ -47,6 +50,7 @@ struct GamesHubView: View {
                             if model.canPlay { playing = game } else { model.perform(.played(won: false)) }
                         } label: { card(for: game) }
                         .buttonStyle(PressableStyle(scale: 0.97))
+                        .accessibilityHint(Text(game.needsSight ? model.t("a11y.visualGame") : ""))
                     }
                 }
                 .padding(20)
@@ -198,6 +202,10 @@ struct GameResultView: View {
             }
         }
         .padding(height == .compact ? 12 : 24)
+        .onAppear {
+            model.say([model.t(won ? "game.win" : "game.lose"), model.t("game.score", score),
+                       model.t("game.coins", coins)].joined(separator: " "))
+        }
     }
 
     @ViewBuilder
@@ -281,6 +289,8 @@ struct LeftRightGame: View {
                         .symbolEffect(.bounce, value: correct)
                 }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(model.t("daily.progress", correct, rounds)))
         }
     }
 
@@ -335,6 +345,7 @@ struct LeftRightGame: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             guard visible else { return }
             withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { verdict = hit }
+            model.say(model.t(hit ? "lr.correct" : "lr.wrong"))
             if hit { correct += 1 }
             model.audio.play(hit ? .star : .miss)
             model.haptics.play(hit ? .success : .warning)
